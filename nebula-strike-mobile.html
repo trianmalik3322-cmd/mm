@@ -1,0 +1,4488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>NEBULA STRIKE — Pertahanan Terakhir Galaksi</title>
+  <style>
+/* ============================================================
+   NEBULA STRIKE — style.css
+   Tema: neon arcade retro-futuristik.
+   Semua styling inline (tanpa CDN) agar tetap hidup di
+   pratinjau sandbox tanpa jaringan.
+   ============================================================ */
+
+/* ---------- reset & dasar ---------- */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #000;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+  color: #dfe9ff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- panggung permainan ---------- */
+#stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 1.6));
+  aspect-ratio: 960 / 600;
+  box-shadow: 0 0 60px rgba(79, 242, 255, 0.12);
+  overflow: hidden;
+  background: #02030a;
+  touch-action: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #02030a;
+  touch-action: none;
+}
+
+/* garis pemindaian (scanlines) CRT halus di atas segalanya */
+#stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.028) 0px,
+    rgba(255, 255, 255, 0.028) 1px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0) 4px
+  );
+  mix-blend-mode: overlay;
+}
+
+/* ---------- efek layar ---------- */
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 45;
+}
+
+#damage-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 44;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 55%,
+    rgba(255, 30, 60, 0.55) 100%
+  );
+}
+
+/* ============================================================
+   HUD
+   ============================================================ */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.hud-label {
+  font-size: 9px;
+  letter-spacing: 0.25em;
+  color: rgba(160, 190, 230, 0.75);
+  margin: 4px 0 2px;
+}
+
+.bar {
+  width: 200px;
+  height: 10px;
+  background: rgba(10, 18, 36, 0.8);
+  border: 1px solid rgba(120, 160, 220, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.bar .fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.12s linear;
+}
+
+.hp-bar .fill {
+  background: linear-gradient(90deg, #ff4f5e, #ff9d4f);
+  box-shadow: 0 0 8px rgba(255, 90, 90, 0.7);
+}
+
+.hp-bar .fill.low {
+  animation: pulseLow 0.6s infinite alternate;
+}
+
+.shield-bar .fill {
+  background: linear-gradient(90deg, #2fb9d8, #4ff2ff);
+  box-shadow: 0 0 8px rgba(79, 242, 255, 0.6);
+}
+
+#bomb-row {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #ffd24f;
+  text-shadow: 0 0 8px rgba(255, 210, 79, 0.6);
+}
+
+#hud-center {
+  text-align: center;
+  margin-top: 2px;
+}
+
+#wave-val {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.3em;
+  color: #9fdcff;
+  text-shadow: 0 0 10px rgba(79, 242, 255, 0.5);
+}
+
+#boss-bar-wrap {
+  margin-top: 8px;
+}
+
+#boss-name {
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  color: #ff9adf;
+  text-shadow: 0 0 10px rgba(255, 93, 177, 0.8);
+  animation: blinkBoss 0.9s infinite alternate;
+}
+
+.boss-bar {
+  width: 340px;
+  height: 8px;
+  margin: 4px auto 0;
+  border-color: rgba(255, 93, 177, 0.5);
+}
+
+.boss-bar .fill {
+  background: linear-gradient(90deg, #ff5db1, #ff2d78);
+  box-shadow: 0 0 10px rgba(255, 45, 120, 0.8);
+}
+
+#hud-right {
+  text-align: right;
+}
+
+#score-val {
+  font-size: 26px;
+  font-weight: 900;
+  color: #eaffff;
+  text-shadow: 0 0 12px rgba(79, 242, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+#combo-val {
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffd24f;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 8px rgba(255, 210, 79, 0.7);
+}
+
+#credits-val {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #ffe97a;
+  text-shadow: 0 0 8px rgba(255, 233, 122, 0.5);
+}
+
+#weapon-val {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgba(160, 220, 255, 0.8);
+}
+
+/* ============================================================
+   BANNER GELOMBANG
+   ============================================================ */
+#wave-banner {
+  position: absolute;
+  top: 36%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+#wave-banner.show {
+  animation: bannerIn 2.1s ease forwards;
+}
+
+#wave-banner-main {
+  font-size: 42px;
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  color: #eaffff;
+  text-shadow:
+    0 0 18px rgba(79, 242, 255, 0.9),
+    0 0 46px rgba(79, 242, 255, 0.5);
+}
+
+#wave-banner.danger #wave-banner-main {
+  color: #ffd7ea;
+  text-shadow:
+    0 0 18px rgba(255, 45, 120, 0.95),
+    0 0 46px rgba(255, 45, 120, 0.55);
+}
+
+#wave-banner-sub {
+  margin-top: 8px;
+  font-size: 14px;
+  letter-spacing: 0.35em;
+  color: rgba(160, 220, 255, 0.85);
+}
+
+#wave-banner.danger #wave-banner-sub {
+  color: #ff9adf;
+}
+
+@keyframes bannerIn {
+  0%   { opacity: 0; transform: scale(1.5); }
+  10%  { opacity: 1; transform: scale(1); }
+  78%  { opacity: 1; }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+
+/* ============================================================
+   LAYAR / PANEL UMUM
+   ============================================================ */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 7, 18, 0.84);
+  backdrop-filter: blur(5px);
+}
+
+.panel {
+  background: rgba(8, 14, 30, 0.92);
+  border: 1px solid rgba(79, 242, 255, 0.35);
+  box-shadow:
+    0 0 30px rgba(79, 242, 255, 0.15),
+    inset 0 0 40px rgba(20, 40, 90, 0.4);
+  border-radius: 6px;
+  padding: 26px 30px;
+  max-width: 760px;
+  width: 88%;
+  max-height: 92%;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.panel h2 {
+  margin: 0 0 14px;
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  color: #bffbff;
+  text-shadow: 0 0 14px rgba(79, 242, 255, 0.7);
+}
+
+/* ---------- tombol ---------- */
+.btn {
+  display: block;
+  width: 320px;
+  max-width: 100%;
+  margin: 10px auto;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 0.22em;
+  color: #bffbff;
+  background: rgba(15, 30, 60, 0.6);
+  border: 1px solid rgba(79, 242, 255, 0.5);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn:hover {
+  background: rgba(79, 242, 255, 0.16);
+  box-shadow: 0 0 18px rgba(79, 242, 255, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, rgba(79, 242, 255, 0.32), rgba(20, 90, 140, 0.4));
+  border-color: #4ff2ff;
+  color: #ffffff;
+  text-shadow: 0 0 10px rgba(79, 242, 255, 0.8);
+}
+
+.btn-toggle {
+  padding: 8px 12px;
+  margin: 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #9fdcff;
+  background: rgba(15, 30, 60, 0.6);
+  border: 1px solid rgba(120, 160, 220, 0.4);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-toggle:hover {
+  border-color: #4ff2ff;
+}
+
+.btn-toggle.off {
+  color: rgba(150, 160, 190, 0.55);
+  border-color: rgba(120, 130, 160, 0.25);
+}
+
+.toggle-row {
+  margin-top: 16px;
+}
+
+/* ============================================================
+   MENU UTAMA
+   ============================================================ */
+.menu-inner {
+  text-align: center;
+  padding: 10px;
+}
+
+.title-glitch {
+  position: relative;
+  font-size: clamp(34px, 7vw, 62px);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: #eaffff;
+  text-shadow:
+    0 0 16px rgba(79, 242, 255, 0.9),
+    0 0 50px rgba(79, 242, 255, 0.45);
+  animation: flicker 4s infinite;
+}
+
+.title-glitch::before,
+.title-glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.title-glitch::before {
+  color: #ff5db1;
+  clip-path: inset(18% 0 46% 0);
+  animation: glitchA 2.7s infinite steps(1);
+  opacity: 0.75;
+}
+
+.title-glitch::after {
+  color: #4ff2ff;
+  clip-path: inset(58% 0 12% 0);
+  animation: glitchB 3.4s infinite steps(1);
+  opacity: 0.75;
+}
+
+@keyframes glitchA {
+  0%, 89%, 100% { transform: translate(0, 0); }
+  90% { transform: translate(-5px, 2px); }
+  93% { transform: translate(4px, -1px); }
+  96% { transform: translate(-2px, 1px); }
+}
+
+@keyframes glitchB {
+  0%, 84%, 100% { transform: translate(0, 0); }
+  85% { transform: translate(5px, -2px); }
+  89% { transform: translate(-4px, 2px); }
+  94% { transform: translate(2px, -1px); }
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  93% { opacity: 0.6; }
+  94% { opacity: 1; }
+  96% { opacity: 0.75; }
+  97% { opacity: 1; }
+}
+
+.subtitle {
+  margin: 10px 0 22px;
+  font-size: clamp(10px, 1.6vw, 13px);
+  letter-spacing: 0.42em;
+  color: rgba(160, 220, 255, 0.75);
+}
+
+#menu-stats {
+  display: flex;
+  gap: 26px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(150, 180, 220, 0.8);
+}
+
+#menu-stats b {
+  display: block;
+  margin-top: 3px;
+  font-size: 17px;
+  color: #ffd24f;
+  text-shadow: 0 0 10px rgba(255, 210, 79, 0.5);
+}
+
+.footer-note {
+  margin-top: 20px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(140, 160, 200, 0.6);
+}
+
+/* ============================================================
+   BANTUAN
+   ============================================================ */
+.help-panel {
+  text-align: left;
+}
+
+.help-panel h2 {
+  text-align: center;
+}
+
+.help-cols {
+  display: flex;
+  gap: 30px;
+  flex-wrap: wrap;
+}
+
+.help-cols > div {
+  flex: 1 1 300px;
+  min-width: 260px;
+}
+
+.help-cols h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  color: #ffd24f;
+}
+
+.help-table {
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.help-table td {
+  padding: 4px 10px 4px 0;
+  vertical-align: top;
+}
+
+kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #bffbff;
+  background: rgba(79, 242, 255, 0.12);
+  border: 1px solid rgba(79, 242, 255, 0.4);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.pickup-legend {
+  font-size: 12.5px;
+  line-height: 2;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #081018;
+  background: var(--c);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.help-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.help-list li {
+  margin-bottom: 8px;
+}
+
+.help-panel .btn {
+  margin-top: 20px;
+}
+
+/* ============================================================
+   TOKO / HANGAR
+   ============================================================ */
+.shop-panel h2 {
+  color: #ffe9a0;
+  text-shadow: 0 0 14px rgba(255, 210, 79, 0.6);
+}
+
+.shop-sub {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: rgba(160, 220, 255, 0.75);
+  margin-bottom: 6px;
+}
+
+#shop-subtitle {
+  font-size: 14px;
+  margin-bottom: 16px;
+  color: #dfe9ff;
+}
+
+#shop-credits {
+  color: #ffe97a;
+  font-size: 18px;
+  text-shadow: 0 0 10px rgba(255, 233, 122, 0.55);
+}
+
+#shop-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 18px;
+}
+
+.shop-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(14, 24, 48, 0.85);
+  border: 1px solid rgba(79, 242, 255, 0.22);
+  border-radius: 5px;
+  transition: all 0.14s ease;
+}
+
+.shop-card:hover {
+  border-color: rgba(79, 242, 255, 0.6);
+  box-shadow: 0 0 14px rgba(79, 242, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+.shop-card.poor {
+  opacity: 0.55;
+}
+
+.shop-card.maxed {
+  border-color: rgba(255, 210, 79, 0.45);
+}
+
+.shop-icon {
+  font-size: 22px;
+  width: 34px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.shop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-name {
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #eaffff;
+}
+
+.shop-desc {
+  font-size: 11px;
+  color: rgba(160, 190, 230, 0.75);
+  margin-top: 1px;
+}
+
+.shop-pips {
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #4ff2ff;
+}
+
+.shop-buy {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+  color: #081018;
+  background: linear-gradient(180deg, #ffe97a, #d8a530);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.shop-buy:hover {
+  box-shadow: 0 0 14px rgba(255, 233, 122, 0.6);
+  transform: scale(1.04);
+}
+
+.shop-card.poor .shop-buy {
+  background: rgba(90, 100, 130, 0.5);
+  color: rgba(200, 210, 230, 0.6);
+  cursor: not-allowed;
+}
+
+.shop-card.maxed .shop-buy {
+  background: rgba(255, 210, 79, 0.2);
+  color: #ffd24f;
+  cursor: default;
+}
+
+.shop-card.shake {
+  animation: shakeX 0.35s ease;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+/* ============================================================
+   GAME OVER
+   ============================================================ */
+.go-title {
+  color: #ff8a9a !important;
+  text-shadow: 0 0 16px rgba(255, 60, 90, 0.7) !important;
+}
+
+.newrecord {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 18px;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.25em;
+  color: #081018;
+  background: linear-gradient(90deg, #ffd24f, #ffe97a);
+  border-radius: 3px;
+  animation: pulseRecord 0.8s infinite alternate;
+}
+
+@keyframes pulseRecord {
+  from { box-shadow: 0 0 8px rgba(255, 210, 79, 0.5); transform: scale(1); }
+  to   { box-shadow: 0 0 26px rgba(255, 210, 79, 0.95); transform: scale(1.05); }
+}
+
+.go-grid {
+  margin: 14px auto 20px;
+  max-width: 380px;
+}
+
+.go-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 4px;
+  border-bottom: 1px dashed rgba(120, 160, 220, 0.25);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: rgba(170, 200, 240, 0.8);
+}
+
+.go-row b {
+  font-size: 16px;
+  color: #eaffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.go-buttons {
+  margin-top: 6px;
+}
+
+/* ============================================================
+   JEDA
+   ============================================================ */
+.pause-panel {
+  max-width: 420px;
+}
+
+/* ============================================================
+   TOAST (achievement / info)
+   ============================================================ */
+#toasts {
+  position: absolute;
+  top: 60px;
+  right: 14px;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  min-width: 220px;
+  max-width: 300px;
+  padding: 10px 14px;
+  background: rgba(10, 18, 38, 0.94);
+  border: 1px solid rgba(79, 242, 255, 0.4);
+  border-left: 4px solid #4ff2ff;
+  border-radius: 4px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  animation: toastIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.toast.ach {
+  border-left-color: #ffd24f;
+  border-color: rgba(255, 210, 79, 0.5);
+}
+
+.toast.out {
+  animation: toastOut 0.45s ease forwards;
+}
+
+.toast-title {
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  color: #ffe97a;
+}
+
+.toast-desc {
+  font-size: 11px;
+  color: rgba(190, 210, 240, 0.85);
+  margin-top: 2px;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(60px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(60px); }
+}
+
+/* ============================================================
+   ANIMASI UTILITAS
+   ============================================================ */
+@keyframes pulseLow {
+  from { filter: brightness(0.8); }
+  to   { filter: brightness(1.6); }
+}
+
+@keyframes blinkBoss {
+  from { opacity: 0.65; }
+  to   { opacity: 1; }
+}
+
+/* ---------- tombol bom layar sentuh ---------- */
+#touch-bomb {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  width: 70px;
+  height: 70px;
+  font-size: 30px;
+  color: #fff;
+  background: rgba(255, 138, 92, 0.25);
+  border: 2px solid rgba(255, 138, 92, 0.7);
+  border-radius: 50%;
+  z-index: 35;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#touch-bomb:active {
+  background: rgba(255, 138, 92, 0.55);
+  transform: scale(0.92);
+}
+
+/* ---------- saran rotasi saat portrait di HP ---------- */
+#rotate-hint {
+  display: none;
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 58;
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #ffe9a0;
+  background: rgba(20, 14, 4, 0.88);
+  border-top: 1px solid rgba(255, 210, 79, 0.4);
+  cursor: pointer;
+}
+
+#rotate-hint small {
+  display: block;
+  margin-top: 2px;
+  color: rgba(255, 233, 160, 0.6);
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate-hint:not(.dismissed) {
+    display: block;
+  }
+}
+
+/* ---------- layar sentuh: tombol lebih ramah jari ---------- */
+@media (pointer: coarse) {
+  .btn {
+    padding: 15px 18px;
+    font-size: 16px;
+  }
+  .btn-toggle {
+    padding: 12px 14px;
+    font-size: 12px;
+  }
+  .shop-buy {
+    padding: 12px 14px;
+  }
+}
+
+/* ---------- scrollbar panel ---------- */
+.panel::-webkit-scrollbar {
+  width: 8px;
+}
+
+.panel::-webkit-scrollbar-thumb {
+  background: rgba(79, 242, 255, 0.3);
+  border-radius: 4px;
+}
+
+/* ---------- layar kecil ---------- */
+@media (max-width: 700px) {
+  #hud {
+    padding: 8px 10px;
+  }
+  .bar {
+    width: 120px;
+  }
+  .boss-bar {
+    width: 200px;
+  }
+  #score-val {
+    font-size: 18px;
+  }
+  .btn {
+    width: 260px;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game-canvas" width="960" height="600"></canvas>
+
+    <!-- efek layar penuh -->
+    <div id="flash"></div>
+    <div id="damage-vignette"></div>
+
+    <!-- ============ HUD ============ -->
+    <div id="hud" class="hidden">
+      <div id="hud-left">
+        <div class="hud-label">LAMBUNG</div>
+        <div class="bar hp-bar"><div id="hp-fill" class="fill"></div></div>
+        <div class="hud-label">PERISAI</div>
+        <div class="bar shield-bar"><div id="shield-fill" class="fill"></div></div>
+        <div id="bomb-row">💣 ×<span id="bomb-count">2</span></div>
+      </div>
+      <div id="hud-center">
+        <div id="wave-val">GELOMBANG 1</div>
+        <div id="boss-bar-wrap" class="hidden">
+          <div id="boss-name"></div>
+          <div class="bar boss-bar"><div id="boss-fill" class="fill"></div></div>
+        </div>
+      </div>
+      <div id="hud-right">
+        <div id="score-val">0</div>
+        <div id="combo-val" class="hidden">COMBO 2 · x1</div>
+        <div id="credits-val">◈ 0</div>
+        <div id="weapon-val">LV 1</div>
+      </div>
+    </div>
+
+    <!-- banner gelombang -->
+    <div id="wave-banner">
+      <div id="wave-banner-main"></div>
+      <div id="wave-banner-sub"></div>
+    </div>
+
+    <!-- ============ MENU UTAMA ============ -->
+    <section id="screen-menu" class="screen">
+      <div class="menu-inner">
+        <div class="title-glitch" data-text="NEBULA STRIKE">NEBULA STRIKE</div>
+        <div class="subtitle">PERTAHANAN TERAKHIR GALAKSI ANDROMEDA</div>
+
+        <div id="menu-stats">
+          <span>SKOR TERTINGGI <b id="menu-highscore">0</b></span>
+          <span>GELOMBANG TERBAIK <b id="menu-bestwave">0</b></span>
+          <span>TOTAL KILL <b id="menu-kills">0</b></span>
+        </div>
+
+        <button id="btn-start" class="btn btn-primary">▶&nbsp; MULAI MISI</button>
+        <button id="btn-help" class="btn">CARA BERMAIN</button>
+
+        <div class="toggle-row">
+          <button class="btn-toggle" data-key="sfx" data-label="SFX">SFX: ON</button>
+          <button class="btn-toggle" data-key="music" data-label="MUSIK">MUSIK: ON</button>
+          <button class="btn-toggle" data-key="autofire" data-label="AUTO-TEMBAK">AUTO-TEMBAK: ON</button>
+        </div>
+
+        <div class="footer-note">
+          WASD / Panah: gerak &nbsp;·&nbsp; Spasi: tembak &nbsp;·&nbsp; X: bom &nbsp;·&nbsp; Shift: dash &nbsp;·&nbsp; Esc: jeda
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ BANTUAN ============ -->
+    <section id="screen-help" class="screen hidden">
+      <div class="panel help-panel">
+        <h2>CARA BERMAIN</h2>
+
+        <div class="help-cols">
+          <div>
+            <h3>KONTROL</h3>
+            <table class="help-table">
+              <tr><td><kbd>W A S D</kbd> / <kbd>← ↑ ↓ →</kbd></td><td>Gerak kapal</td></tr>
+              <tr><td><kbd>SPASI</kbd> / klik</td><td>Tembak (mode manual)</td></tr>
+              <tr><td><kbd>X</kbd> / <kbd>K</kbd></td><td>Bom — bersihkan peluru musuh</td></tr>
+              <tr><td><kbd>SHIFT</kbd></td><td>Dash (kebal sesaat)</td></tr>
+              <tr><td><kbd>ESC</kbd> / <kbd>P</kbd></td><td>Jeda</td></tr>
+              <tr><td>Sentuh</td><td>Geser layar untuk gerak</td></tr>
+            </table>
+
+            <h3>LOGA PICKUP</h3>
+            <div class="pickup-legend">
+              <span class="chip" style="--c:#ffd24f">P</span> Power senjata +1
+              <span class="chip" style="--c:#4ff2ff">S</span> Perisai penuh
+              <span class="chip" style="--c:#6dff8a">H</span> HP +35
+              <span class="chip" style="--c:#ff8a5c">B</span> Bom +1
+              <span class="chip" style="--c:#c98aff">M</span> Magnet pickup
+              <span class="chip" style="--c:#ffe97a">G</span> Kredit ekstra
+              <span class="chip" style="--c:#ff5db1">X</span> Skor ×2
+            </div>
+          </div>
+
+          <div>
+            <h3>TIPS</h3>
+            <ul class="help-list">
+              <li>Hitbox kapalmu hanyalah <b>titik putih kecil</b> di tengah — peluru yang mengenai sayap tidak melukai.</li>
+              <li>Perisai pulih sendiri setelah 4 detik tanpa terkena serangan.</li>
+              <li>Combo bertambah setiap kill beruntun (2,5 detik). Jangan sampai terkena hit!</li>
+              <li>Kalahkan <b>bos tiap 5 gelombang</b> untuk membuka Hangar upgrade permanen.</li>
+              <li>Kredit yang tersisa tetap tersimpan walau misi gagal.</li>
+              <li>Bom menghapus SEMUA peluru musuh di layar — simpan untuk momen genting.</li>
+            </ul>
+          </div>
+        </div>
+
+        <button id="btn-help-back" class="btn btn-primary">KEMBALI</button>
+      </div>
+    </section>
+
+    <!-- ============ TOKO / HANGAR ============ -->
+    <section id="screen-shop" class="screen hidden">
+      <div class="panel shop-panel">
+        <h2>⟟ HANGAR UPGRADE ⟟</h2>
+        <div id="shop-wave" class="shop-sub"></div>
+        <div id="shop-subtitle">Kredit tersedia: <b id="shop-credits">0</b></div>
+        <div id="shop-items"></div>
+        <button id="btn-shop-continue" class="btn btn-primary">LANJUT MISI ➤</button>
+      </div>
+    </section>
+
+    <!-- ============ GAME OVER ============ -->
+    <section id="screen-gameover" class="screen hidden">
+      <div class="panel go-panel">
+        <h2 class="go-title">MISI GAGAL</h2>
+        <div id="go-newrecord" class="newrecord hidden">★ REKOR BARU! ★</div>
+        <div class="go-grid">
+          <div class="go-row"><span>SKOR AKHIR</span><b id="go-score">0</b></div>
+          <div class="go-row"><span>GELOMBANG TERCAPAI</span><b id="go-wave">0</b></div>
+          <div class="go-row"><span>MUSUH DIKALAHKAN</span><b id="go-kills">0</b></div>
+          <div class="go-row"><span>KREDIT DIDAPAT</span><b id="go-credits">0</b></div>
+        </div>
+        <div class="go-buttons">
+          <button id="btn-restart" class="btn btn-primary">COBA LAGI</button>
+          <button id="btn-menu" class="btn">MENU UTAMA</button>
+        </div>
+        <div class="footer-note">Kreditmu tersimpan — belanja dulu di Hangar berikutnya!</div>
+      </div>
+    </section>
+
+    <!-- ============ PAUSE ============ -->
+    <section id="overlay-pause" class="screen hidden">
+      <div class="panel pause-panel">
+        <h2>JEDA</h2>
+        <button id="btn-resume" class="btn btn-primary">LANJUTKAN</button>
+        <button id="btn-pause-restart" class="btn">ULANGI MISI</button>
+        <button id="btn-pause-menu" class="btn">MENU UTAMA</button>
+        <div class="toggle-row">
+          <button class="btn-toggle" data-key="sfx" data-label="SFX">SFX: ON</button>
+          <button class="btn-toggle" data-key="music" data-label="MUSIK">MUSIK: ON</button>
+          <button class="btn-toggle" data-key="autofire" data-label="AUTO-TEMBAK">AUTO-TEMBAK: ON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- toast / achievement popup -->
+    <div id="toasts"></div>
+
+    <!-- tombol bom layar sentuh -->
+    <button id="touch-bomb" class="hidden">💣</button>
+
+    <!-- saran mode landscape di HP -->
+    <div id="rotate-hint">
+      📱↻ Miringkan HP-mu untuk layar penuh! <small>(ketuk untuk menutup)</small>
+    </div>
+  </div>
+
+  <script>
+/* ============================================================
+   NEBULA STRIKE — config.js
+   Pusat semua angka balancing: pemain, musuh, bos, pickup,
+   combo, kesulitan, warna, achievement.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+
+  NS.CONFIG = {
+    /* ---------- arena ---------- */
+    W: 960,
+    H: 600,
+
+    /* ---------- pemain ---------- */
+    PLAYER: {
+      RADIUS: 9,            // hitbox asli (kecil, khas shmup)
+      DRAW_R: 16,           // radius visual
+      BASE_HP: 100,
+      HP_PER_UPGRADE: 25,
+      BASE_SPEED: 300,
+      BASE_FIRE_CD: 0.16,
+      BULLET_SPEED: 660,
+      BULLET_DMG: 10,
+      MISSILE_DMG: 26,
+      MISSILE_CD: 0.55,
+      MAX_POWER: 7,
+      IFRAMES: 1.0,
+      SHIELD_BASE: 40,
+      SHIELD_PER_UPGRADE: 20,
+      SHIELD_REGEN_DELAY: 4.0,
+      SHIELD_REGEN_RATE: 14,
+      DASH_SPEED: 1050,
+      DASH_TIME: 0.14,
+      DASH_CD: 1.1,
+      START_BOMBS: 2,
+      MAX_BOMBS: 6,
+      BOMB_DMG: 85,
+      MAGNET_BASE: 90,
+      CONTACT_DMG: 20
+    },
+
+    /* ---------- combo ---------- */
+    COMBO_WINDOW: 2.5,      // detik antar-kill agar combo lanjut
+    COMBO_MAX_MULT: 5,
+
+    /* ---------- pickup ---------- */
+    PICKUP_CHANCE: 0.12,
+    PICKUP_LUCK_PER_LVL: 0.02,
+    PICKUP_TYPES: {
+      P: { color: "#ffd24f", label: "P", desc: "Power senjata +1" },
+      S: { color: "#4ff2ff", label: "S", desc: "Perisai penuh" },
+      H: { color: "#6dff8a", label: "H", desc: "HP +35" },
+      B: { color: "#ff8a5c", label: "B", desc: "Bom +1" },
+      M: { color: "#c98aff", label: "M", desc: "Magnet 12 detik" },
+      G: { color: "#ffe97a", label: "G", desc: "Kredit ekstra" },
+      X: { color: "#ff5db1", label: "X", desc: "Skor x2 (10 detik)" }
+    },
+    PICKUP_WEIGHTS: { P: 26, G: 22, H: 14, S: 12, B: 6, M: 8, X: 12 },
+
+    /* ---------- musuh ----------
+       hp      : HP dasar (dikali skala gelombang)
+       speed   : kecepatan dasar turun
+       r       : radius tabrakan
+       score   : skor dasar
+       credits : kredit dasar
+       fireCd  : jeda tembak (jika penembak)                    */
+    ENEMIES: {
+      drone:     { hp: 20, speed: 70,  r: 14, score: 100,  credits: 8,  fireCd: 2.4, color: "#ff5db1" },
+      dart:      { hp: 12, speed: 190, r: 11, score: 150,  credits: 10, fireCd: 0,   color: "#ff9d4f" },
+      tank:      { hp: 90, speed: 42,  r: 20, score: 300,  credits: 22, fireCd: 3.2, color: "#ff4f5e" },
+      kamikaze:  { hp: 16, speed: 120, r: 12, score: 200,  credits: 12, fireCd: 0,   color: "#ff6b6b" },
+      splitter:  { hp: 45, speed: 60,  r: 18, score: 250,  credits: 16, fireCd: 0,   color: "#6dff8a" },
+      weaver:    { hp: 30, speed: 85,  r: 13, score: 220,  credits: 14, fireCd: 0.55, color: "#c98aff" },
+      shielder:  { hp: 35, speed: 45,  r: 16, score: 350,  credits: 25, fireCd: 4.2, color: "#4ff2ff", shield: 60 },
+      mini:      { hp: 10, speed: 160, r: 9,  score: 80,   credits: 5,  fireCd: 0,   color: "#9dff6d" }
+    },
+
+    /* ---------- bos ---------- */
+    BOSSES: {
+      dreadnought: { hp: 1400, r: 52, name: "DREADNOUGHT", color: "#ff5db1" },
+      herald:      { hp: 1800, r: 46, name: "TWIN HERALD",  color: "#ff9d4f" },
+      hive:        { hp: 2200, r: 58, name: "HIVE MOTHER",  color: "#6dff8a" }
+    },
+    BOSS_EVERY: 5,
+    BOSS_HP_SCALE: 0.35,      // +35% HP per indeks bos
+
+    /* ---------- kesulitan ---------- */
+    DIFF: {
+      HP_SCALE: 0.13,         // +13% HP musuh per gelombang
+      SPD_SCALE: 0.015,       // +1.5% kecepatan per gelombang
+      SPD_CAP: 1.5
+    },
+
+    /* ---------- warna global ---------- */
+    COLORS: {
+      player: "#4ff2ff",
+      playerCore: "#eaffff",
+      pbullet: "#8df7ff",
+      missile: "#ffd24f",
+      ebullet: "#ff5db1",
+      ebullet2: "#ff9d4f",
+      shieldRing: "#4ff2ff",
+      starColors: ["#9fb8ff", "#ffffff", "#7ef0ff", "#ffd9a0"],
+      nebula: ["#3b1d6e", "#123c6e", "#5b1d6e", "#0e4d5c", "#2a1560"]
+    },
+
+    /* ---------- achievement ---------- */
+    ACHIEVEMENTS: {
+      first:    { n: "Darah Pertama",    d: "Kalahkan musuh pertamamu" },
+      kills100: { n: "Pemburu",          d: "100 kill sepanjang masa" },
+      kills1000:{ n: "Legenda Armada",   d: "1.000 kill sepanjang masa" },
+      combo10:  { n: "Rentetan Maut",    d: "Capai combo 10 dalam satu misi" },
+      boss1:    { n: "Pembunuh Bos",     d: "Kalahkan bos pertamamu" },
+      boss5:    { n: "Penakluk Raksasa", d: "Kalahkan 5 bos sepanjang masa" },
+      wave10:   { n: "Veteran",          d: "Capai gelombang 10" },
+      wave20:   { n: "Tak Terhentikan",  d: "Capai gelombang 20" },
+      rich:     { n: "Kaya Raya",        d: "Pegang 5.000 kredit sekaligus" },
+      shopper:  { n: "Teknisi Andal",    d: "Beli total 10 upgrade di hangar" },
+      veteran:  { n: "Pilot Gigih",      d: "Terbangkan 5 misi" },
+      nuke:     { n: "Hujan Api",        d: "50 kill menggunakan bom" }
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — utils.js
+   Fungsi matematika acak, easing, format angka, dan sistem
+   save / load (localStorage) dengan merge default yang aman.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+
+  const TAU = Math.PI * 2;
+
+  const UTIL = {
+    TAU,
+
+    clamp(v, a, b) { return v < a ? a : v > b ? b : v; },
+
+    lerp(a, b, t) { return a + (b - a) * t; },
+
+    rand(a, b) {
+      if (b === undefined) { b = a; a = 0; }
+      return a + Math.random() * (b - a);
+    },
+
+    randi(a, b) { return Math.floor(UTIL.rand(a, b + 1)); },
+
+    pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; },
+
+    chance(p) { return Math.random() < p; },
+
+    dist(ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay;
+      return Math.sqrt(dx * dx + dy * dy);
+    },
+
+    dist2(ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay;
+      return dx * dx + dy * dy;
+    },
+
+    angleTo(ax, ay, bx, by) { return Math.atan2(by - ay, bx - ax); },
+
+    easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); },
+    easeInCubic(t) { return t * t * t; },
+    easeOutBack(t) {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    },
+
+    /* Angka romawi kecil untuk penamaan bos (I..X) */
+    roman(n) {
+      const table = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+      return table[UTIL.clamp(n, 1, 10) - 1] || ("#" + n);
+    },
+
+    formatNum(n) {
+      n = Math.round(n);
+      try { return n.toLocaleString("id-ID"); }
+      catch (e) { return String(n); }
+    },
+
+    /* Pick berbobot: weights = {key: bobot} */
+    weightedPick(weights) {
+      let total = 0;
+      for (const k in weights) total += weights[k];
+      let roll = Math.random() * total;
+      for (const k in weights) {
+        roll -= weights[k];
+        if (roll <= 0) return k;
+      }
+      return Object.keys(weights)[0];
+    }
+  };
+
+  NS.UTIL = UTIL;
+
+  /* ============================================================
+     SAVE — profil pemain: upgrade permanen, achievement,
+     statistik, setting, highscore. Deep-merge dengan default
+     agar aman kalau struktur berubah antar versi.
+     ============================================================ */
+  const KEY = "nebula-strike-save-v1";
+
+  function defaults() {
+    return {
+      version: 1,
+      highscore: 0,
+      bestWave: 0,
+      credits: 0,
+      upgrades: {
+        hp: 0, shield: 0, dmg: 0, rate: 0, speed: 0,
+        power: 0, bombs: 0, magnet: 0, luck: 0, wallet: 0
+      },
+      ach: {},
+      stats: {
+        games: 0, kills: 0, bossKills: 0, bombKills: 0, upgradesBought: 0
+      },
+      settings: { sfx: true, music: true, autofire: true }
+    };
+  }
+
+  function mergeDeep(base, extra) {
+    if (extra === null || extra === undefined) return base;
+    for (const k in base) {
+      if (typeof base[k] === "object" && base[k] !== null && !Array.isArray(base[k])) {
+        base[k] = mergeDeep(base[k], extra[k]);
+      } else if (extra[k] !== undefined) {
+        base[k] = extra[k];
+      }
+    }
+    return base;
+  }
+
+  NS.SAVE = {
+    KEY,
+    data: null,
+
+    load() {
+      let parsed = null;
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) parsed = JSON.parse(raw);
+      } catch (e) {
+        parsed = null;
+      }
+      this.data = mergeDeep(defaults(), parsed || {});
+      return this.data;
+    },
+
+    persist() {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(this.data));
+      } catch (e) {
+        /* mode privat / storage penuh — abaikan diam-diam */
+      }
+    },
+
+    reset() {
+      this.data = defaults();
+      this.persist();
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — audio.js
+   Mesin audio prosedural: semua SFX disintesis langsung via
+   Web Audio API (tanpa file sampel), plus sequencer musik
+   generatif 4-chord dengan scheduler lookahead.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+
+  const NS = window.NS;
+
+  NS.AUDIO = {
+    ctx: null,
+    master: null,
+    sfxBus: null,
+    musicBus: null,
+    noiseBuf: null,
+    sfxOn: true,
+    musicOn: true,
+    _lastShotSfx: 0,
+
+    music: {
+      timer: null,
+      step: 0,
+      nextT: 0,
+      tempo: 118
+    },
+
+    /* ---------- inisialisasi (harus dari gesture user) ---------- */
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.9;
+        this.master.connect(this.ctx.destination);
+
+        this.sfxBus = this.ctx.createGain();
+        this.sfxBus.connect(this.master);
+
+        this.musicBus = this.ctx.createGain();
+        this.musicBus.gain.value = 0.16;
+        this.musicBus.connect(this.master);
+
+        /* buffer white-noise 1 detik untuk ledakan / desis */
+        const len = this.ctx.sampleRate;
+        this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      this.applySettings();
+      if (this.musicOn) this.startMusic();
+    },
+
+    applySettings() {
+      const s = (NS.SAVE && NS.SAVE.data) ? NS.SAVE.data.settings : { sfx: true, music: true };
+      this.sfxOn = !!s.sfx;
+      this.musicOn = !!s.music;
+      if (this.sfxBus) this.sfxBus.gain.value = this.sfxOn ? 1 : 0;
+      if (this.musicBus) this.musicBus.gain.value = this.musicOn ? 0.16 : 0;
+      if (!this.musicOn) this.stopMusic();
+    },
+
+    /* ---------- primitif sintesis ---------- */
+    osc(type, f0, f1, dur, peak, bus) {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(Math.max(20, f0), t0);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(bus || this.sfxBus);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    },
+
+    noise(dur, peak, filterType, f0, f1, bus) {
+      const ctx = this.ctx;
+      if (!ctx || !this.noiseBuf) return;
+      const t0 = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = filterType || "lowpass";
+      f.frequency.setValueAtTime(Math.max(30, f0 || 1000), t0);
+      if (f1 && f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t0 + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(bus || this.sfxBus);
+      src.start(t0);
+      src.stop(t0 + dur + 0.05);
+    },
+
+    /* ---------- SFX bernama ---------- */
+    play(name) {
+      if (!this.ctx || !this.sfxOn) return;
+      switch (name) {
+        case "shoot": {
+          const now = performance.now();
+          if (now - this._lastShotSfx < 45) return; // jangan spam telinga
+          this._lastShotSfx = now;
+          this.osc("square", 1250, 620, 0.07, 0.07);
+          break;
+        }
+        case "missile": this.osc("sawtooth", 300, 900, 0.16, 0.06); break;
+        case "enemyShoot": this.osc("triangle", 320, 170, 0.09, 0.05); break;
+        case "hit": this.noise(0.05, 0.12, "highpass", 1800, 900); break;
+        case "playerHit":
+          this.noise(0.16, 0.3, "lowpass", 1200, 200);
+          this.osc("square", 220, 70, 0.18, 0.14);
+          break;
+        case "shieldHit": this.osc("triangle", 1500, 900, 0.09, 0.12); break;
+        case "shieldBreak":
+          this.osc("sawtooth", 700, 120, 0.3, 0.14);
+          this.noise(0.25, 0.15, "bandpass", 2400, 500);
+          break;
+        case "explode":
+          this.noise(0.35, 0.35, "lowpass", 900, 90);
+          this.osc("sine", 220, 42, 0.3, 0.22);
+          break;
+        case "explodeBig":
+          this.noise(0.7, 0.5, "lowpass", 1400, 60);
+          this.osc("sine", 130, 28, 0.65, 0.34);
+          this.osc("square", 90, 30, 0.4, 0.1);
+          break;
+        case "bossBoom":
+          this.noise(0.9, 0.55, "lowpass", 2000, 45);
+          this.osc("sine", 160, 24, 0.85, 0.4);
+          break;
+        case "powerup":
+          this.osc("square", 523, 523, 0.07, 0.08);
+          setTimeout(() => this.osc("square", 659, 659, 0.07, 0.08), 60);
+          setTimeout(() => this.osc("square", 784, 784, 0.1, 0.08), 120);
+          break;
+        case "heal": this.osc("sine", 440, 880, 0.24, 0.12); break;
+        case "coin":
+          this.osc("square", 988, 988, 0.06, 0.08);
+          setTimeout(() => this.osc("square", 1319, 1319, 0.12, 0.08), 55);
+          break;
+        case "bomb":
+          this.noise(0.6, 0.5, "lowpass", 3000, 80);
+          this.osc("sine", 400, 40, 0.6, 0.35);
+          break;
+        case "dash": this.noise(0.18, 0.16, "bandpass", 500, 2600); break;
+        case "buy":
+          this.osc("square", 880, 880, 0.06, 0.09);
+          setTimeout(() => this.osc("square", 1175, 1175, 0.12, 0.09), 60);
+          break;
+        case "deny": this.osc("square", 130, 90, 0.16, 0.12); break;
+        case "click": this.osc("square", 2000, 1400, 0.035, 0.05); break;
+        case "wave": this.osc("sawtooth", 200, 620, 0.35, 0.07); break;
+        case "boss":
+          this.osc("square", 196, 196, 0.22, 0.12);
+          setTimeout(() => this.osc("square", 185, 185, 0.22, 0.12), 260);
+          setTimeout(() => this.osc("square", 196, 196, 0.3, 0.12), 520);
+          break;
+        case "achieve":
+          [660, 880, 990, 1320].forEach((f, i) =>
+            setTimeout(() => this.osc("triangle", f, f, 0.14, 0.1), i * 70));
+          break;
+        case "gameover":
+          [392, 330, 262, 196].forEach((f, i) =>
+            setTimeout(() => this.osc("sawtooth", f, f * 0.98, 0.3, 0.1), i * 200));
+          break;
+      }
+    },
+
+    /* ============================================================
+       MUSIK — sequencer 16 langkah x 4 bar.
+       Progresi: Am — F — C — G (nuansa synthwave gelap).
+       ============================================================ */
+    CHORDS: [
+      [110.00, 130.81, 164.81],  // Am
+      [87.31, 110.00, 130.81],   // F
+      [130.81, 164.81, 196.00],  // C
+      [98.00, 123.47, 146.83]    // G
+    ],
+
+    startMusic() {
+      if (!this.ctx || this.music.timer) return;
+      this.music.step = 0;
+      this.music.nextT = this.ctx.currentTime + 0.1;
+      this.music.timer = setInterval(() => this._tick(), 40);
+    },
+
+    stopMusic() {
+      if (this.music.timer) {
+        clearInterval(this.music.timer);
+        this.music.timer = null;
+      }
+    },
+
+    _tick() {
+      if (!this.ctx || !this.musicOn) return;
+      const m = this.music;
+      const stepDur = 60 / m.tempo / 4;
+      while (m.nextT < this.ctx.currentTime + 0.18) {
+        this._scheduleStep(m.step, m.nextT, stepDur);
+        m.step = (m.step + 1) % 64;
+        m.nextT += stepDur;
+      }
+    },
+
+    _scheduleStep(step, t, stepDur) {
+      const bar = Math.floor(step / 16) % 4;
+      const s16 = step % 16;
+      const chord = this.CHORDS[bar];
+      const bus = this.musicBus;
+      const ctx = this.ctx;
+
+      const pluck = (freq, dur, peak, type) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type || "triangle";
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(bus);
+        o.start(t); o.stop(t + dur + 0.03);
+      };
+
+      const drum = (freq, dur, peak) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(freq, t);
+        o.frequency.exponentialRampToValueAtTime(Math.max(25, freq * 0.25), t + dur);
+        g.gain.setValueAtTime(peak, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(bus);
+        o.start(t); o.stop(t + dur + 0.03);
+      };
+
+      const hat = (peak) => {
+        if (!this.noiseBuf) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = "highpass"; f.frequency.value = 7000;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(peak, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(t); src.stop(t + 0.06);
+      };
+
+      /* kick: empat di lantai */
+      if (s16 % 4 === 0) drum(150, 0.12, 0.5);
+      /* snare lembut di ketukan 2 & 4 */
+      if (s16 === 4 || s16 === 12) hat(0.09);
+      /* hi-hat off-beat */
+      if (s16 % 2 === 1) hat(0.035);
+
+      /* bass: oktaf rendah, pola berdenyut */
+      if (s16 % 2 === 0) {
+        const root = chord[0];
+        const note = (s16 % 8 === 6) ? root * 1.5 : root;
+        pluck(note, stepDur * 1.6, 0.3, "sawtooth");
+      }
+
+      /* arpeggio: pola naik-turun lewat nada chord */
+      const seq = [0, 1, 2, 1, 0, 2, 1, 2];
+      const idx = seq[s16 % 8];
+      const up = (s16 % 16 < 8) ? 2 : 4;
+      if (s16 % 2 === 0 || bar >= 2) {
+        pluck(chord[idx] * up, stepDur * 2.2, 0.12, "triangle");
+      }
+
+      /* pad tipis di awal bar */
+      if (s16 === 0) {
+        chord.forEach((f) => pluck(f * 2, stepDur * 14, 0.03, "sine"));
+      }
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — particles.js
+   Sistem partikel ringan dengan pool: percikan, serpihan,
+   asap, gelombang kejut, kilat, jejak mesin, plus teks
+   melayang (floating text) untuk skor / pickup.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const MAX_PARTICLES = 900;
+
+  NS.PARTICLES = {
+    list: [],
+    texts: [],
+
+    reset() {
+      this.list.length = 0;
+      this.texts.length = 0;
+    },
+
+    add(p) {
+      if (this.list.length < MAX_PARTICLES) this.list.push(p);
+    },
+
+    /* ---------- generator efek ---------- */
+    explosion(x, y, color, scale) {
+      scale = scale || 1;
+      const u = U();
+      /* inti kilat */
+      this.add({
+        type: "flash", x, y, life: 0.12, maxLife: 0.12,
+        size: 26 * scale, color: "#ffffff"
+      });
+      /* serpihan */
+      const n = Math.floor(14 * scale);
+      for (let i = 0; i < n; i++) {
+        const a = u.rand(0, u.TAU);
+        const sp = u.rand(60, 320) * scale;
+        this.add({
+          type: "debris",
+          x, y,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: u.rand(0.35, 0.8), maxLife: 0.8,
+          size: u.rand(1.5, 3.5) * Math.sqrt(scale),
+          color: u.chance(0.35) ? "#ffd24f" : color,
+          drag: 2.4
+        });
+      }
+      /* asap */
+      for (let i = 0; i < 5 * scale; i++) {
+        const a = u.rand(0, u.TAU);
+        const sp = u.rand(10, 60);
+        this.add({
+          type: "smoke",
+          x: x + u.rand(-6, 6), y: y + u.rand(-6, 6),
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+          life: u.rand(0.5, 1.0), maxLife: 1.0,
+          size: u.rand(8, 18) * scale,
+          color: "#44506e",
+          drag: 1.2
+        });
+      }
+      /* cincin kejut */
+      this.ring(x, y, color, 46 * scale);
+    },
+
+    sparks(x, y, color, n, speed) {
+      const u = U();
+      n = n || 6;
+      speed = speed || 220;
+      for (let i = 0; i < n; i++) {
+        const a = u.rand(0, u.TAU);
+        const sp = u.rand(speed * 0.35, speed);
+        this.add({
+          type: "spark",
+          x, y,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: u.rand(0.15, 0.4), maxLife: 0.4,
+          size: u.rand(1, 2),
+          color,
+          drag: 3
+        });
+      }
+    },
+
+    trail(x, y, color, size) {
+      const u = U();
+      this.add({
+        type: "trail",
+        x: x + u.rand(-2, 2), y,
+        vx: u.rand(-12, 12), vy: u.rand(40, 90),
+        life: u.rand(0.18, 0.34), maxLife: 0.34,
+        size: (size || 4) * u.rand(0.7, 1.3),
+        color,
+        drag: 0.5
+      });
+    },
+
+    ring(x, y, color, maxR) {
+      this.add({
+        type: "ring", x, y,
+        life: 0.4, maxLife: 0.4,
+        size: 4, maxSize: maxR || 40,
+        color
+      });
+    },
+
+    muzzle(x, y, color) {
+      const u = U();
+      this.add({
+        type: "flash", x, y,
+        life: 0.06, maxLife: 0.06,
+        size: 10, color
+      });
+    },
+
+    addText(x, y, str, color, size) {
+      if (this.texts.length > 40) this.texts.shift();
+      this.texts.push({
+        x, y, str, color: color || "#ffffff",
+        size: size || 13,
+        life: 1.0, maxLife: 1.0,
+        vy: -46
+      });
+    },
+
+    /* ---------- update & render ---------- */
+    update(dt) {
+      const list = this.list;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        p.life -= dt;
+        if (p.life <= 0) { list.splice(i, 1); continue; }
+        if (p.vx !== undefined) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.drag) {
+            const d = Math.max(0, 1 - p.drag * dt);
+            p.vx *= d;
+            p.vy *= d;
+          }
+        }
+      }
+      const texts = this.texts;
+      for (let i = texts.length - 1; i >= 0; i--) {
+        const t = texts[i];
+        t.life -= dt;
+        if (t.life <= 0) { texts.splice(i, 1); continue; }
+        t.y += t.vy * dt;
+        t.vy *= Math.max(0, 1 - 1.6 * dt);
+      }
+    },
+
+    render(ctx) {
+      /* partikel aditif agar menyala */
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of this.list) {
+        const a = Math.max(0, p.life / p.maxLife);
+        switch (p.type) {
+          case "spark":
+            ctx.globalAlpha = a;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = p.size;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+            ctx.stroke();
+            break;
+          case "debris":
+            ctx.globalAlpha = a;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * a + 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          case "trail":
+            ctx.globalAlpha = a * 0.8;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          case "ring": {
+            const t = 1 - a;
+            const r = p.size + (p.maxSize - p.size) * (1 - Math.pow(1 - t, 3));
+            ctx.globalAlpha = a * 0.9;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2.5 * a + 0.5;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx.stroke();
+            break;
+          }
+          case "flash": {
+            const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+            g.addColorStop(0, p.color);
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.globalAlpha = a;
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case "smoke":
+            ctx.globalAlpha = a * 0.22;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (1.6 - a * 0.6), 0, Math.PI * 2);
+            ctx.fill();
+            break;
+        }
+      }
+      ctx.restore();
+
+      /* teks melayang (source-over biasa) */
+      ctx.save();
+      ctx.textAlign = "center";
+      for (const t of this.texts) {
+        const a = Math.max(0, t.life / t.maxLife);
+        ctx.globalAlpha = Math.min(1, a * 1.6);
+        ctx.font = "bold " + t.size + "px 'Trebuchet MS', 'Segoe UI', sans-serif";
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillText(t.str, t.x + 1, t.y + 1);
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.str, t.x, t.y);
+      }
+      ctx.restore();
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — input.js
+   Keyboard + mouse + layar sentuh (joystick virtual).
+   Key "pressed" bersifat edge-triggered dan dikonsumsi
+   sekali pakai lewat take().
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+
+  NS.INPUT = {
+    keys: {},
+    pressed: {},
+    mouse: { x: 0, y: 0, down: false },
+    joy: { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
+    _canvas: null,
+
+    attach(canvas) {
+      this._canvas = canvas;
+      const self = this;
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (!e.repeat) self.pressed[e.code] = true;
+        self.keys[e.code] = true;
+      });
+      window.addEventListener("keyup", (e) => { self.keys[e.code] = false; });
+      window.addEventListener("blur", () => { self.keys = {}; });
+
+      canvas.addEventListener("mousedown", (e) => {
+        self.mouse.down = true;
+        self._updateMouse(e);
+      });
+      window.addEventListener("mouseup", () => { self.mouse.down = false; });
+      canvas.addEventListener("mousemove", (e) => self._updateMouse(e));
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      /* --- sentuh: separuh kiri = joystick gerak --- */
+      canvas.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (!self.joy.active) {
+            self.joy.active = true;
+            self.joy.id = t.identifier;
+            self.joy.ox = t.clientX;
+            self.joy.oy = t.clientY;
+            self.joy.dx = 0;
+            self.joy.dy = 0;
+          }
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (self.joy.active && t.identifier === self.joy.id) {
+            self.joy.dx = t.clientX - self.joy.ox;
+            self.joy.dy = t.clientY - self.joy.oy;
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (self.joy.active && t.identifier === self.joy.id) {
+            self.joy.active = false;
+            self.joy.dx = 0;
+            self.joy.dy = 0;
+          }
+        }
+      };
+      canvas.addEventListener("touchend", endTouch, { passive: false });
+      canvas.addEventListener("touchcancel", endTouch, { passive: false });
+    },
+
+    _updateMouse(e) {
+      const c = this._canvas;
+      if (!c) return;
+      const rect = c.getBoundingClientRect();
+      const C = NS.CONFIG;
+      this.mouse.x = (e.clientX - rect.left) * (C.W / rect.width);
+      this.mouse.y = (e.clientY - rect.top) * (C.H / rect.height);
+    },
+
+    /* Ambil event tekan sekali pakai (edge trigger). */
+    take(code) {
+      if (this.pressed[code]) {
+        this.pressed[code] = false;
+        return true;
+      }
+      return false;
+    },
+
+    /* Sumbu gerak dari keyboard atau joystick sentuh. */
+    axis() {
+      let x = 0, y = 0;
+      if (this.keys["ArrowLeft"] || this.keys["KeyA"]) x -= 1;
+      if (this.keys["ArrowRight"] || this.keys["KeyD"]) x += 1;
+      if (this.keys["ArrowUp"] || this.keys["KeyW"]) y -= 1;
+      if (this.keys["ArrowDown"] || this.keys["KeyS"]) y += 1;
+
+      if (x === 0 && y === 0 && this.joy.active) {
+        const dead = 8;
+        let jx = this.joy.dx, jy = this.joy.dy;
+        if (Math.abs(jx) < dead) jx = 0;
+        if (Math.abs(jy) < dead) jy = 0;
+        x = Math.max(-1, Math.min(1, jx / 55));
+        y = Math.max(-1, Math.min(1, jy / 55));
+      }
+
+      /* normalisasi diagonal */
+      const len = Math.sqrt(x * x + y * y);
+      if (len > 1) { x /= len; y /= len; }
+      return { x, y };
+    },
+
+    fireHeld() {
+      return !!(this.keys["Space"] || this.keys["KeyJ"] || this.mouse.down || this.joy.active);
+    },
+
+    dashHeld() {
+      return !!(this.keys["ShiftLeft"] || this.keys["ShiftRight"]);
+    },
+
+    pausePressed() {
+      return this.take("Escape") || this.take("KeyP");
+    },
+
+    bombPressed() {
+      return this.take("KeyX") || this.take("KeyK");
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — entities.js
+   Semua entitas gameplay:
+   - Pemain (gerak, dash, tembak multi-level, bom, perisai)
+   - 8 tipe musuh dengan AI + pola tembak
+   - 3 bos multi-fase
+   - Peluru pemain/musuh, rudal homing, pickup
+   Semua gambar dibuat prosedural dengan canvas paths.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const ENT = {};
+  NS.ENT = ENT;
+
+  /* ============================================================
+     PELURU — helper penembakan
+     ============================================================ */
+  ENT.firePlayerBullet = function (w, x, y, ang, dmg, opts) {
+    opts = opts || {};
+    const C = NS.CONFIG;
+    const sp = opts.speed || C.PLAYER.BULLET_SPEED;
+    w.pbullets.push({
+      x, y,
+      vx: Math.sin(ang) * sp,
+      vy: -Math.cos(ang) * sp,
+      dmg,
+      r: opts.r || 4,
+      color: opts.color || C.COLORS.pbullet,
+      homing: !!opts.homing,
+      target: null,
+      turn: opts.turn || 5,
+      life: opts.life || 2.2
+    });
+  };
+
+  ENT.fireEnemyBullet = function (w, x, y, vx, vy, opts) {
+    opts = opts || {};
+    const C = NS.CONFIG;
+    if (w.ebullets.length > 420) return; // pengaman performa
+    w.ebullets.push({
+      x, y, vx, vy,
+      r: opts.r || 4.5,
+      dmg: opts.dmg || 12,
+      color: opts.color || C.COLORS.ebullet,
+      life: opts.life || 9
+    });
+  };
+
+  /* Peluru mengarah ke pemain dengan sedikit jitter. */
+  ENT.fireAimed = function (w, x, y, speed, jitter, opts) {
+    const p = w.player;
+    const a = Math.atan2(p.y - y, p.x - x) + (jitter || 0);
+    ENT.fireEnemyBullet(w, x, y, Math.cos(a) * speed, Math.sin(a) * speed, opts);
+  };
+
+  /* Kipas n peluru berpusat pada arah ke pemain. */
+  ENT.fireFan = function (w, x, y, n, spread, speed, opts) {
+    const p = w.player;
+    const base = Math.atan2(p.y - y, p.x - x);
+    for (let i = 0; i < n; i++) {
+      const a = base + (n === 1 ? 0 : -spread / 2 + (spread * i) / (n - 1));
+      ENT.fireEnemyBullet(w, x, y, Math.cos(a) * speed, Math.sin(a) * speed, opts);
+    }
+  };
+
+  /* Cincin peluru 360°. */
+  ENT.fireRing = function (w, x, y, n, speed, phase, opts) {
+    const u = U();
+    phase = phase || 0;
+    for (let i = 0; i < n; i++) {
+      const a = phase + (u.TAU * i) / n;
+      ENT.fireEnemyBullet(w, x, y, Math.cos(a) * speed, Math.sin(a) * speed, opts);
+    }
+  };
+
+  /* ============================================================
+     PEMAIN
+     ============================================================ */
+  /* Pola aliran tembakan per level power: [dx, sudut] */
+  const STREAMS = {
+    1: [[0, 0]],
+    2: [[-6, 0], [6, 0]],
+    3: [[-8, -0.09], [0, 0], [8, 0.09]],
+    4: [[-11, -0.14], [-4, 0], [4, 0], [11, 0.14]],
+    5: [[-11, -0.14], [-4, 0], [4, 0], [11, 0.14]],
+    6: [[-14, -0.2], [-7, -0.07], [0, 0], [7, 0.07], [14, 0.2]],
+    7: [[-16, -0.24], [-8, -0.1], [0, 0], [8, 0.1], [16, 0.24]]
+  };
+
+  ENT.makePlayer = function (meta) {
+    const C = NS.CONFIG;
+    const up = meta.upgrades;
+    const maxHp = C.PLAYER.BASE_HP + up.hp * C.PLAYER.HP_PER_UPGRADE;
+    const maxShield = C.PLAYER.SHIELD_BASE + up.shield * C.PLAYER.SHIELD_PER_UPGRADE;
+    return {
+      x: C.W / 2, y: C.H - 90,
+      vx: 0, vy: 0,
+      r: C.PLAYER.RADIUS,
+      hp: maxHp, maxHp,
+      shield: maxShield, maxShield,
+      shieldDelay: 0,
+      speed: C.PLAYER.BASE_SPEED * (1 + 0.08 * up.speed),
+      dmgMult: 1 + 0.12 * up.dmg,
+      fireCdMult: Math.pow(0.93, up.rate),
+      magnetR: C.PLAYER.MAGNET_BASE * (1 + 0.3 * up.magnet),
+      power: 1 + up.power,
+      bombs: C.PLAYER.START_BOMBS + up.bombs,
+      fireT: 0, missileT: 0,
+      iframes: 0,
+      dashT: 0, dashCd: 0, dashX: 0, dashY: 0,
+      engineT: 0,
+      alive: true,
+      _tilt: 0
+    };
+  };
+
+  ENT.updatePlayer = function (p, dt, w) {
+    const C = NS.CONFIG;
+    const IN = NS.INPUT;
+    const A = NS.AUDIO;
+    const u = U();
+
+    if (p.iframes > 0) p.iframes -= dt;
+    if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.shieldDelay > 0) p.shieldDelay -= dt;
+
+    /* regenerasi perisai setelah tidak kena hit beberapa saat */
+    if (p.shieldDelay <= 0 && p.shield < p.maxShield) {
+      p.shield = Math.min(p.maxShield, p.shield + C.PLAYER.SHIELD_REGEN_RATE * dt);
+    }
+
+    const ax = IN.axis();
+
+    /* --- dash --- */
+    if (p.dashT > 0) {
+      p.dashT -= dt;
+      p.vx = p.dashX * C.PLAYER.DASH_SPEED;
+      p.vy = p.dashY * C.PLAYER.DASH_SPEED;
+      NS.PARTICLES.trail(p.x, p.y + 10, "#9ffcff", 6);
+    } else {
+      const accel = 12;
+      p.vx += (ax.x * p.speed - p.vx) * Math.min(1, accel * dt);
+      p.vy += (ax.y * p.speed - p.vy) * Math.min(1, accel * dt);
+      if (IN.dashHeld() && p.dashCd <= 0 && (ax.x !== 0 || ax.y !== 0)) {
+        const len = Math.hypot(ax.x, ax.y) || 1;
+        p.dashX = ax.x / len;
+        p.dashY = ax.y / len;
+        p.dashT = C.PLAYER.DASH_TIME;
+        p.dashCd = C.PLAYER.DASH_CD;
+        p.iframes = Math.max(p.iframes, 0.28);
+        A.play("dash");
+      }
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.x = u.clamp(p.x, 20, C.W - 20);
+    p.y = u.clamp(p.y, 40, C.H - 24);
+
+    /* kemiringan visual saat bergerak samping */
+    p._tilt += ((p.vx / p.speed) * 0.35 - p._tilt) * Math.min(1, 10 * dt);
+
+    /* --- jejak mesin --- */
+    p.engineT -= dt;
+    if (p.engineT <= 0) {
+      p.engineT = 0.03;
+      NS.PARTICLES.trail(p.x, p.y + 14, u.chance(0.5) ? "#4ff2ff" : "#9ffcff", 4);
+    }
+
+    /* --- tembakan --- */
+    p.fireT -= dt;
+    const settings = NS.SAVE.data.settings;
+    const firing = settings.autofire || IN.fireHeld();
+    if (firing && p.fireT <= 0) {
+      p.fireT = C.PLAYER.BASE_FIRE_CD * p.fireCdMult;
+      const dmg = C.PLAYER.BULLET_DMG * p.dmgMult * (1 + 0.06 * (p.power - 1));
+      const streams = STREAMS[u.clamp(p.power, 1, 7)];
+      for (const s of streams) {
+        ENT.firePlayerBullet(w, p.x + s[0], p.y - 14, s[1], dmg);
+      }
+      NS.PARTICLES.muzzle(p.x, p.y - 18, "#bffcff");
+      A.play("shoot");
+    }
+
+    /* --- rudal homing pada power >= 5 --- */
+    if (p.power >= 5) {
+      p.missileT -= dt;
+      if (p.missileT <= 0 && firing) {
+        p.missileT = C.PLAYER.MISSILE_CD * (p.power >= 7 ? 0.7 : 1);
+        const side = (Math.floor(w.t * 10) % 2 === 0) ? -1 : 1;
+        ENT.firePlayerBullet(w, p.x + 14 * side, p.y + 4, side * 0.9,
+          C.PLAYER.MISSILE_DMG * p.dmgMult, {
+            speed: 380, color: NS.CONFIG.COLORS.missile,
+            homing: true, r: 5, life: 2.6
+          });
+        A.play("missile");
+      }
+    }
+  };
+
+  ENT.playerHit = function (p, dmg, w) {
+    if (p.iframes > 0 || p.dashT > 0 || !p.alive) return false;
+    const C = NS.CONFIG;
+    const A = NS.AUDIO;
+
+    w.hitThisWave = true;
+    p.iframes = C.PLAYER.IFRAMES;
+    p.shieldDelay = C.PLAYER.SHIELD_REGEN_DELAY;
+    w.combo = 0; // combo putus saat kena hit
+    NS.GAME.addShake(0.7);
+    NS.GAME.vignette = 0.85;
+
+    if (p.shield > 0) {
+      const absorbed = Math.min(p.shield, dmg);
+      p.shield -= absorbed;
+      dmg -= absorbed;
+      if (p.shield <= 0) {
+        A.play("shieldBreak");
+        NS.PARTICLES.ring(p.x, p.y, C.COLORS.shieldRing, 60);
+      } else {
+        A.play("shieldHit");
+        NS.PARTICLES.sparks(p.x, p.y, C.COLORS.shieldRing, 8, 260);
+      }
+    }
+    if (dmg > 0) {
+      p.hp -= dmg;
+      A.play("playerHit");
+      NS.PARTICLES.sparks(p.x, p.y, "#ff6b6b", 10, 300);
+    }
+
+    if (p.hp <= 0) {
+      p.hp = 0;
+      p.alive = false;
+      w.playerDeadT = 0;
+      NS.GAME.timeScale = 0.3;
+      NS.PARTICLES.explosion(p.x, p.y, "#4ff2ff", 2.4);
+      NS.PARTICLES.explosion(p.x, p.y, "#ffd24f", 1.6);
+      NS.PARTICLES.ring(p.x, p.y, "#ffffff", 120);
+      A.play("explodeBig");
+      NS.GAME.addShake(1.3);
+    }
+    return true;
+  };
+
+  ENT.useBomb = function (p, w) {
+    if (!p.alive || p.bombs <= 0) return;
+    const C = NS.CONFIG;
+    p.bombs--;
+    p.iframes = Math.max(p.iframes, 0.7);
+
+    NS.GAME.flash = 1;
+    NS.GAME.addShake(1.1);
+    NS.AUDIO.play("bomb");
+    NS.PARTICLES.ring(p.x, p.y, "#ffffff", 500);
+
+    /* ubah semua peluru musuh jadi percikan */
+    for (const b of w.ebullets) {
+      NS.PARTICLES.sparks(b.x, b.y, "#ff9adf", 2, 160);
+    }
+    w.ebullets.length = 0;
+
+    /* rusak semua musuh di layar */
+    for (const e of w.enemies) {
+      if (e.dead || e.dying) continue;
+      NS.GAME.enemyHit(e, e.isBoss ? C.PLAYER.BOMB_DMG * 0.5 : C.PLAYER.BOMB_DMG, p.x, p.y, true);
+    }
+  };
+
+  /* ============================================================
+     MUSUH
+     ============================================================ */
+  ENT.spawnEnemy = function (w, type, x, y) {
+    const C = NS.CONFIG;
+    const u = U();
+    const def = C.ENEMIES[type];
+    if (!def) return null;
+    const e = {
+      type,
+      def,
+      x: x !== undefined ? x : u.rand(60, C.W - 60),
+      y: y !== undefined ? y : -40,
+      vx: 0,
+      vy: def.speed * w.spdScale,
+      hp: def.hp * w.hpScale,
+      maxHp: def.hp * w.hpScale,
+      r: def.r,
+      t: 0,
+      seed: u.rand(0, 1000),
+      baseX: 0,
+      fireT: u.rand(0.6, Math.max(1, def.fireCd || 9)),
+      flash: 0,
+      shield: def.shield ? def.shield * w.hpScale : 0,
+      maxShield: def.shield ? def.shield * w.hpScale : 0,
+      shieldHitT: 0,
+      aimA: u.rand(0, u.TAU),
+      spiralA: u.rand(0, u.TAU),
+      trailT: 0,
+      isBoss: false,
+      dying: false,
+      dead: false
+    };
+    e.baseX = e.x;
+    w.enemies.push(e);
+    return e;
+  };
+
+  ENT.updateEnemy = function (e, dt, w) {
+    const C = NS.CONFIG;
+    const u = U();
+    const A = NS.AUDIO;
+    const p = w.player;
+
+    e.t += dt;
+    if (e.flash > 0) e.flash -= dt;
+
+    /* regenerasi perisai shielder jika lama tidak ditembak */
+    if (e.maxShield > 0) {
+      e.shieldHitT += dt;
+      if (e.shieldHitT > 2 && e.shield < e.maxShield) {
+        e.shield = Math.min(e.maxShield, e.shield + 24 * dt);
+      }
+    }
+
+    switch (e.type) {
+      case "drone": {
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.t * 1.3 + e.seed) * 42 * dt;
+        e.fireT -= dt;
+        if (e.fireT <= 0 && e.y > 10 && e.y < C.H * 0.75 && p.alive) {
+          e.fireT = e.def.fireCd * u.rand(0.85, 1.25);
+          ENT.fireAimed(w, e.x, e.y + 8, 175 * w.spdScale, u.rand(-0.1, 0.1));
+          A.play("enemyShoot");
+        }
+        break;
+      }
+      case "dart": {
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.t * 5 + e.seed) * 175 * dt;
+        break;
+      }
+      case "tank": {
+        const slow = e.y > 170 ? 0.3 : 1;
+        e.y += e.vy * slow * dt;
+        e.x += Math.sin(e.t * 0.6 + e.seed) * 18 * dt;
+        e.fireT -= dt;
+        if (e.fireT <= 0 && e.y > 10 && p.alive) {
+          e.fireT = e.def.fireCd * u.rand(0.9, 1.2);
+          ENT.fireFan(w, e.x, e.y + 10, 3, 0.5, 200 * w.spdScale, { dmg: 14, color: C.COLORS.ebullet2 });
+          A.play("enemyShoot");
+        }
+        break;
+      }
+      case "kamikaze": {
+        if (p.alive) {
+          const a = Math.atan2(p.y - e.y, p.x - e.x);
+          e.vx += Math.cos(a) * 340 * dt;
+          e.vy += Math.sin(a) * 240 * dt;
+        }
+        const sp = Math.hypot(e.vx, e.vy);
+        const maxSp = 300 * w.spdScale;
+        if (sp > maxSp) { e.vx *= maxSp / sp; e.vy *= maxSp / sp; }
+        if (e.vy < 50) e.vy = 50;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.trailT -= dt;
+        if (e.trailT <= 0) {
+          e.trailT = 0.04;
+          NS.PARTICLES.trail(e.x, e.y - 8, "#ff8a5c", 4);
+        }
+        break;
+      }
+      case "splitter": {
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.t * 1.8 + e.seed) * 55 * dt;
+        break;
+      }
+      case "weaver": {
+        e.y += e.vy * dt;
+        e.x = e.baseX + Math.sin(e.t * 2.2 + e.seed) * 120;
+        e.x = u.clamp(e.x, 30, C.W - 30);
+        e.fireT -= dt;
+        if (e.fireT <= 0 && e.y > 10 && p.alive) {
+          e.fireT = e.def.fireCd;
+          e.spiralA += 0.9;
+          const a = e.spiralA;
+          ENT.fireEnemyBullet(w, e.x, e.y, Math.cos(a) * 180, Math.sin(a) * 180, { color: C.COLORS.ebullet });
+          if (w.wave >= 8) {
+            ENT.fireEnemyBullet(w, e.x, e.y, Math.cos(a + Math.PI) * 180, Math.sin(a + Math.PI) * 180, { color: C.COLORS.ebullet });
+          }
+        }
+        break;
+      }
+      case "shielder": {
+        e.y += e.vy * dt;
+        e.x += Math.sin(e.t * 0.9 + e.seed) * 26 * dt;
+        e.fireT -= dt;
+        if (e.fireT <= 0 && e.y > 20 && p.alive) {
+          e.fireT = e.def.fireCd;
+          ENT.fireRing(w, e.x, e.y, 8, 150 * w.spdScale, u.rand(0, u.TAU), { color: "#ff9adf" });
+          A.play("enemyShoot");
+        }
+        break;
+      }
+      case "mini": {
+        e.y += e.vy * dt;
+        if (p.alive) {
+          e.x += u.clamp(p.x - e.x, -1, 1) * 130 * dt;
+        }
+        break;
+      }
+      default:
+        e.y += e.vy * dt;
+    }
+  };
+
+  /* Musuh keluar layar → hilang tanpa penalti. */
+  ENT.enemyOffscreen = function (e) {
+    const C = NS.CONFIG;
+    return e.y > C.H + 70 || e.x < -90 || e.x > C.W + 90;
+  };
+
+  ENT.onSplitterDeath = function (e, w) {
+    const u = U();
+    for (const side of [-1, 1]) {
+      const m = ENT.spawnEnemy(w, "mini", e.x + side * 14, e.y);
+      if (m) {
+        m.vx = side * 90;
+        m.hp *= 1; // mini sudah berskala
+      }
+    }
+    void u;
+  };
+
+  /* ============================================================
+     BOS
+     ============================================================ */
+  ENT.spawnBoss = function (w, kind) {
+    const C = NS.CONFIG;
+    const def = C.BOSSES[kind];
+    const idx = Math.floor(w.wave / C.BOSS_EVERY); // 1,2,3,...
+    const e = {
+      type: kind,
+      def,
+      isBoss: true,
+      name: def.name + " " + U().roman(Math.ceil(idx / 3)),
+      x: C.W / 2, y: -120,
+      vx: 0, vy: 0,
+      hp: def.hp * (1 + C.BOSS_HP_SCALE * (idx - 1)),
+      maxHp: def.hp * (1 + C.BOSS_HP_SCALE * (idx - 1)),
+      r: def.r,
+      t: 0, seed: 0,
+      fireT: 2, ringT: 2.5, spawnT: 3, spiralA: 0,
+      phase: 1,
+      mode: "enter",
+      modeT: 0,
+      chargeX: 0, chargeY: 0,
+      flash: 0,
+      shield: 0, maxShield: 0, shieldHitT: 0,
+      dying: false, dieT: 0,
+      dead: false
+    };
+    w.enemies.push(e);
+    w.boss = e;
+    return e;
+  };
+
+  ENT.updateBoss = function (e, dt, w) {
+    const C = NS.CONFIG;
+    const u = U();
+    const A = NS.AUDIO;
+    const p = w.player;
+
+    e.t += dt;
+    if (e.flash > 0) e.flash -= dt;
+    e.phase = e.hp < e.maxHp * 0.33 ? 3 : (e.hp < e.maxHp * 0.66 ? 2 : 1);
+
+    /* --- animasi sekarat: beruntun meledak lalu hadiah --- */
+    if (e.dying) {
+      e.dieT -= dt;
+      if (Math.random() < 12 * dt) {
+        NS.PARTICLES.explosion(
+          e.x + u.rand(-e.r, e.r) * 0.8,
+          e.y + u.rand(-e.r, e.r) * 0.8,
+          u.chance(0.5) ? "#ffd24f" : e.def.color, u.rand(0.7, 1.5));
+        A.play("explode");
+        NS.GAME.addShake(0.25);
+      }
+      if (e.dieT <= 0) {
+        e.dead = true;
+        NS.PARTICLES.explosion(e.x, e.y, "#ffffff", 3);
+        NS.PARTICLES.ring(e.x, e.y, e.def.color, 240);
+        A.play("bossBoom");
+        NS.GAME.bossReward(e, w);
+      }
+      return;
+    }
+
+    /* --- masuk arena --- */
+    if (e.mode === "enter") {
+      e.y += 70 * dt;
+      if (e.y >= 110) { e.y = 110; e.mode = "fight"; }
+      return;
+    }
+
+    if (!p.alive) return;
+
+    switch (e.type) {
+      case "dreadnought": {
+        e.x = C.W / 2 + Math.sin(e.t * 0.5) * (C.W * 0.30);
+        e.y = 110 + Math.sin(e.t * 1.1) * 14;
+        e.fireT -= dt;
+        if (e.phase === 1) {
+          if (e.fireT <= 0) {
+            e.fireT = 1.5;
+            ENT.fireFan(w, e.x, e.y + 30, 5, 0.55, 220, { dmg: 14, color: C.COLORS.ebullet });
+            A.play("enemyShoot");
+          }
+        } else if (e.phase === 2) {
+          if (e.fireT <= 0) {
+            e.fireT = 1.7;
+            ENT.fireFan(w, e.x, e.y + 30, 5, 0.6, 230, { dmg: 14, color: C.COLORS.ebullet });
+          }
+          e.ringT -= dt;
+          if (e.ringT <= 0) {
+            e.ringT = 2.7;
+            ENT.fireRing(w, e.x, e.y, 14, 150, u.rand(0, u.TAU), { dmg: 14, color: "#ff9adf" });
+          }
+          e.spawnT -= dt;
+          if (e.spawnT <= 0 && w.enemies.length < 34) {
+            e.spawnT = 7;
+            ENT.spawnEnemy(w, "drone", e.x - 120, e.y);
+            ENT.spawnEnemy(w, "drone", e.x + 120, e.y);
+          }
+        } else {
+          e.spiralA += 4.4 * dt;
+          e.fireT -= dt;
+          if (e.fireT <= 0) {
+            e.fireT = 0.09;
+            for (const off of [0, Math.PI]) {
+              const a = e.spiralA + off;
+              ENT.fireEnemyBullet(w, e.x, e.y + 20, Math.cos(a) * 175, Math.sin(a) * 175, { dmg: 14, color: C.COLORS.ebullet });
+            }
+          }
+          e.ringT -= dt;
+          if (e.ringT <= 0) {
+            e.ringT = 1.9;
+            ENT.fireFan(w, e.x, e.y + 30, 7, 0.85, 250, { dmg: 14, color: C.COLORS.ebullet2 });
+          }
+        }
+        break;
+      }
+      case "herald": {
+        e.modeT -= dt;
+        if (e.mode === "fight") {
+          e.x = C.W / 2 + Math.sin(e.t * 0.9) * (C.W * 0.26);
+          e.y = 110 + Math.sin(e.t * 1.6) * 10;
+          e.fireT -= dt;
+          if (e.fireT <= 0) {
+            e.fireT = e.phase >= 3 ? 0.32 : 0.5;
+            e.spiralA += 0.55;
+            const base = Math.atan2(p.y - e.y, p.x - e.x);
+            const a = base + Math.sin(e.spiralA) * 0.7;
+            ENT.fireEnemyBullet(w, e.x, e.y + 24, Math.cos(a) * 250, Math.sin(a) * 250, { dmg: 14, color: C.COLORS.ebullet2 });
+            if (e.phase >= 2) {
+              ENT.fireEnemyBullet(w, e.x, e.y + 24, Math.cos(a + 0.35) * 250, Math.sin(a + 0.35) * 250, { dmg: 14, color: C.COLORS.ebullet2 });
+              ENT.fireEnemyBullet(w, e.x, e.y + 24, Math.cos(a - 0.35) * 250, Math.sin(a - 0.35) * 250, { dmg: 14, color: C.COLORS.ebullet2 });
+            }
+          }
+          if (e.modeT <= 0) {
+            e.mode = "tele";
+            e.modeT = 0.55;
+            A.play("boss");
+          }
+        } else if (e.mode === "tele") {
+          /* kedip-kedip menandai serangan tubruk */
+          e.chargeX = p.x;
+          e.chargeY = Math.min(p.y, C.H - 60);
+          if (e.modeT <= 0) {
+            e.mode = "charge";
+            const a = Math.atan2(e.chargeY - e.y, e.chargeX - e.x);
+            e.vx = Math.cos(a) * 640;
+            e.vy = Math.sin(a) * 640;
+            e.modeT = 0.72;
+          }
+        } else if (e.mode === "charge") {
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          NS.PARTICLES.trail(e.x, e.y - 10, e.def.color, 8);
+          if (e.modeT <= 0) { e.mode = "return"; }
+        } else if (e.mode === "return") {
+          e.x += (C.W / 2 - e.x) * 1.6 * dt;
+          e.y += (110 - e.y) * 2.2 * dt;
+          if (Math.abs(e.y - 110) < 6) {
+            e.mode = "fight";
+            e.modeT = e.phase >= 3 ? 2.6 : 3.8;
+          }
+        }
+        break;
+      }
+      case "hive": {
+        e.x = C.W / 2 + Math.sin(e.t * 0.35) * (C.W * 0.18);
+        e.y = 120 + Math.sin(e.t * 0.8) * 12;
+        e.ringT -= dt;
+        if (e.ringT <= 0) {
+          e.ringT = e.phase >= 3 ? 1.7 : 2.3;
+          const n = e.phase >= 3 ? 16 : 12;
+          ENT.fireRing(w, e.x, e.y, n, 165, e.t * 0.5, { dmg: 14, color: "#ff9adf" });
+          A.play("enemyShoot");
+        }
+        e.spawnT -= dt;
+        if (e.spawnT <= 0 && w.enemies.length < 30) {
+          e.spawnT = e.phase >= 2 ? 2.6 : 3.4;
+          const type = e.phase >= 3 ? "kamikaze" : "drone";
+          ENT.spawnEnemy(w, type, e.x + u.rand(-80, 80), e.y + 30);
+        }
+        if (e.phase >= 2) {
+          e.fireT -= dt;
+          if (e.fireT <= 0) {
+            e.fireT = 1.4;
+            ENT.fireFan(w, e.x, e.y + 30, 3, 0.4, 230, { dmg: 14, color: C.COLORS.ebullet2 });
+          }
+        }
+        break;
+      }
+    }
+  };
+
+  /* ============================================================
+     UPDATE PELURU
+     ============================================================ */
+  ENT.updatePlayerBullets = function (w, dt) {
+    const C = NS.CONFIG;
+    const arr = w.pbullets;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const b = arr[i];
+      b.life -= dt;
+      if (b.life <= 0) { arr.splice(i, 1); continue; }
+
+      if (b.homing) {
+        /* cari target terdekat yang hidup */
+        if (!b.target || b.target.dead || b.target.dying) {
+          let best = null, bd = Infinity;
+          for (const e of w.enemies) {
+            if (e.dead || e.dying) continue;
+            const d = U().dist2(b.x, b.y, e.x, e.y);
+            if (d < bd) { bd = d; best = e; }
+          }
+          b.target = best;
+        }
+        if (b.target) {
+          const want = Math.atan2(b.target.y - b.y, b.target.x - b.x);
+          const cur = Math.atan2(b.vy, b.vx);
+          let diff = want - cur;
+          while (diff > Math.PI) diff -= U().TAU;
+          while (diff < -Math.PI) diff += U().TAU;
+          const turn = b.turn * dt;
+          const na = cur + Math.max(-turn, Math.min(turn, diff));
+          const sp = Math.hypot(b.vx, b.vy) + 260 * dt;
+          const maxSp = 620;
+          const s = Math.min(sp, maxSp);
+          b.vx = Math.cos(na) * s;
+          b.vy = Math.sin(na) * s;
+        }
+        if (Math.random() < 0.6) NS.PARTICLES.trail(b.x, b.y, "#ffd24f", 3);
+      }
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.y < -30 || b.y > C.H + 30 || b.x < -30 || b.x > C.W + 30) {
+        arr.splice(i, 1);
+      }
+    }
+  };
+
+  ENT.updateEnemyBullets = function (w, dt) {
+    const C = NS.CONFIG;
+    const arr = w.ebullets;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const b = arr[i];
+      b.life -= dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.life <= 0 || b.y < -30 || b.y > C.H + 30 || b.x < -30 || b.x > C.W + 30) {
+        arr.splice(i, 1);
+      }
+    }
+  };
+
+  /* ============================================================
+     PICKUP
+     ============================================================ */
+  ENT.spawnPickup = function (w, x, y, type) {
+    w.pickups.push({
+      type, x, y,
+      vx: U().rand(-30, 30), vy: -60,
+      t: U().rand(0, 10),
+      life: 12,
+      r: 11
+    });
+  };
+
+  ENT.randomPickupType = function () {
+    return U().weightedPick(NS.CONFIG.PICKUP_WEIGHTS);
+  };
+
+  ENT.updatePickups = function (w, dt) {
+    const C = NS.CONFIG;
+    const u = U();
+    const p = w.player;
+    const arr = w.pickups;
+
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const k = arr[i];
+      k.t += dt;
+      k.life -= dt;
+      if (k.life <= 0 || k.y > C.H + 30) { arr.splice(i, 1); continue; }
+
+      /* dorongan awal ke atas lalu melayang turun */
+      k.vy += 140 * dt;
+      if (k.vy > 75) k.vy = 75;
+      k.x += k.vx * dt + Math.sin(k.t * 2) * 12 * dt;
+      k.y += k.vy * dt;
+
+      if (!p.alive) continue;
+
+      /* efek magnet */
+      const magR = p.magnetR * (w.magnetT > 0 ? 3 : 1);
+      const d = u.dist(k.x, k.y, p.x, p.y);
+      if (d < magR) {
+        const a = Math.atan2(p.y - k.y, p.x - k.x);
+        const pull = u.clamp(1 - d / magR, 0, 1);
+        k.vx += Math.cos(a) * 1100 * pull * dt;
+        k.vy += Math.sin(a) * 1100 * pull * dt;
+        const sp = Math.hypot(k.vx, k.vy);
+        if (sp > 460) { k.vx *= 460 / sp; k.vy *= 460 / sp; }
+      }
+
+      if (d < 24) {
+        arr.splice(i, 1);
+        ENT.collectPickup(w, k);
+      }
+    }
+  };
+
+  ENT.collectPickup = function (w, k) {
+    const C = NS.CONFIG;
+    const u = U();
+    const p = w.player;
+    const info = C.PICKUP_TYPES[k.type];
+    const A = NS.AUDIO;
+
+    switch (k.type) {
+      case "P":
+        if (p.power < C.PLAYER.MAX_POWER) {
+          p.power++;
+          NS.PARTICLES.addText(p.x, p.y - 30, "POWER UP!", "#ffd24f", 15);
+        } else {
+          NS.GAME.addScore(300, k.x, k.y);
+          NS.PARTICLES.addText(p.x, p.y - 30, "MAX! +300", "#ffd24f", 14);
+        }
+        A.play("powerup");
+        break;
+      case "S":
+        p.shield = p.maxShield;
+        NS.PARTICLES.ring(p.x, p.y, C.COLORS.shieldRing, 50);
+        NS.PARTICLES.addText(p.x, p.y - 30, "PERISAI PENUH", info.color, 13);
+        A.play("powerup");
+        break;
+      case "H":
+        p.hp = Math.min(p.maxHp, p.hp + 35);
+        NS.PARTICLES.addText(p.x, p.y - 30, "+35 HP", info.color, 14);
+        A.play("heal");
+        break;
+      case "B":
+        if (p.bombs < C.PLAYER.MAX_BOMBS) p.bombs++;
+        NS.PARTICLES.addText(p.x, p.y - 30, "+1 BOM", info.color, 14);
+        A.play("powerup");
+        break;
+      case "M":
+        w.magnetT = 12;
+        NS.PARTICLES.addText(p.x, p.y - 30, "MAGNET!", info.color, 14);
+        A.play("powerup");
+        break;
+      case "G": {
+        const amt = 250 + w.wave * 12;
+        NS.GAME.addCredits(amt, k.x, k.y);
+        NS.PARTICLES.addText(p.x, p.y - 30, "+" + u.formatNum(amt) + " ◈", info.color, 14);
+        A.play("coin");
+        break;
+      }
+      case "X":
+        w.scoreMultT = 10;
+        NS.PARTICLES.addText(p.x, p.y - 30, "SKOR x2!", info.color, 15);
+        A.play("powerup");
+        break;
+    }
+  };
+
+  /* ============================================================
+     GAMBAR — semua entitas digambar prosedural
+     ============================================================ */
+  ENT.drawPlayer = function (ctx, p, w) {
+    if (!p.alive) return;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p._tilt);
+
+    /* kedip saat i-frame */
+    if (p.iframes > 0 && Math.floor(w.t * 18) % 2 === 0) ctx.globalAlpha = 0.35;
+
+    /* api mesin */
+    const flame = 10 + Math.random() * 8;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "rgba(79,242,255,0.8)";
+    ctx.beginPath();
+    ctx.moveTo(-5, 12);
+    ctx.lineTo(0, 12 + flame);
+    ctx.lineTo(5, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.beginPath();
+    ctx.moveTo(-2, 12);
+    ctx.lineTo(0, 12 + flame * 0.55);
+    ctx.lineTo(2, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    /* badan kapal */
+    ctx.shadowColor = "#4ff2ff";
+    ctx.shadowBlur = 14;
+    const grad = ctx.createLinearGradient(0, -18, 0, 14);
+    grad.addColorStop(0, "#b8fbff");
+    grad.addColorStop(0.5, "#3ec9e8");
+    grad.addColorStop(1, "#155a8a");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, -19);
+    ctx.lineTo(5, -6);
+    ctx.lineTo(16, 7);
+    ctx.lineTo(11, 12);
+    ctx.lineTo(5, 8);
+    ctx.lineTo(0, 13);
+    ctx.lineTo(-5, 8);
+    ctx.lineTo(-11, 12);
+    ctx.lineTo(-16, 7);
+    ctx.lineTo(-5, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(210,255,255,0.7)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    /* kokpit */
+    ctx.fillStyle = "#eaffff";
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 2.6, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    /* titik hitbox (inti putih kecil) */
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* lingkaran perisai */
+    if (p.shield > 0.5) {
+      const a = 0.12 + 0.3 * (p.shield / p.maxShield);
+      ctx.save();
+      ctx.strokeStyle = "rgba(79,242,255," + a.toFixed(3) + ")";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 24 + Math.sin(w.t * 5) * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  /* Bentuk poligon untuk musuh kecil — dipanggil di dalam
+     konteks yang sudah ditranslate ke posisi musuh. */
+  function poly(ctx, pts) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+  }
+
+  ENT.drawEnemy = function (ctx, e, w) {
+    if (e.isBoss) { ENT.drawBoss(ctx, e, w); return; }
+    const col = e.flash > 0 ? "#ffffff" : e.def.color;
+
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.shadowColor = e.def.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1;
+
+    switch (e.type) {
+      case "drone":
+        poly(ctx, [[0, -12], [11, -5], [11, 6], [0, 13], [-11, 6], [-11, -5]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#2a0f2a";
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffd2f0";
+        ctx.beginPath();
+        ctx.arc(0, 0, 2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "dart":
+        ctx.rotate(Math.atan2(e.vy || 100, Math.sin(e.t * 5 + e.seed) * 175) - Math.PI / 2 + Math.PI);
+        poly(ctx, [[0, -14], [7, 10], [0, 5], [-7, 10]]);
+        ctx.fill();
+        break;
+      case "tank":
+        poly(ctx, [[-18, -8], [18, -8], [22, 8], [12, 16], [-12, 16], [-22, 8]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#3a0d12";
+        ctx.beginPath();
+        ctx.arc(0, 2, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffb3b9";
+        ctx.fillRect(-2, 2, 4, 12);
+        break;
+      case "kamikaze": {
+        const s = 1 + Math.sin(e.t * 12) * 0.12;
+        ctx.scale(s, s);
+        poly(ctx, [[0, -14], [4, -4], [14, 0], [4, 4], [0, 14], [-4, 4], [-14, 0], [-4, -4]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fff1b8";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case "splitter":
+        poly(ctx, [[-13, -13], [13, -13], [16, 0], [13, 13], [-13, 13], [-16, 0]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#0d3a17";
+        ctx.beginPath();
+        ctx.arc(-5, 0, 3.5, 0, Math.PI * 2);
+        ctx.arc(5, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case "weaver":
+        poly(ctx, [[0, -15], [13, 0], [0, 15], [-13, 0]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.beginPath();
+        ctx.moveTo(-13, 0); ctx.lineTo(13, 0);
+        ctx.stroke();
+        break;
+      case "shielder":
+        poly(ctx, [[0, -15], [11, -10], [15, 0], [11, 10], [0, 15], [-11, 10], [-15, 0], [-11, -10]]);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#0d2a3a";
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+        if (e.shield > 0.5) {
+          const sa = 0.25 + 0.45 * (e.shield / e.maxShield);
+          ctx.strokeStyle = "rgba(79,242,255," + sa.toFixed(3) + ")";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r + 7, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
+      case "mini":
+        poly(ctx, [[0, -8], [7, 8], [-7, 8]]);
+        ctx.fill();
+        break;
+    }
+    ctx.restore();
+
+    /* bar HP mini untuk musuh besar */
+    if ((e.type === "tank" || e.type === "splitter" || e.type === "shielder") && e.hp < e.maxHp) {
+      const wBar = e.r * 2;
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(e.x - wBar / 2, e.y - e.r - 9, wBar, 3);
+      ctx.fillStyle = "#ff5db1";
+      ctx.fillRect(e.x - wBar / 2, e.y - e.r - 9, wBar * (e.hp / e.maxHp), 3);
+    }
+  };
+
+  ENT.drawBoss = function (ctx, e, w) {
+    const C = NS.CONFIG;
+    const flash = e.flash > 0;
+    const tele = e.mode === "tele" && Math.floor(w.t * 14) % 2 === 0;
+    const base = flash ? "#ffffff" : (tele ? "#ffffff" : e.def.color);
+
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.shadowColor = e.def.color;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = base;
+
+    if (e.type === "dreadnought") {
+      /* lambung lebar berlapis */
+      poly(ctx, [[-56, -10], [-30, -30], [30, -30], [56, -10], [44, 24], [20, 34], [-20, 34], [-44, 24]]);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = flash ? "#ffffff" : "#5c1240";
+      poly(ctx, [[-30, -18], [30, -18], [36, 8], [-36, 8]]);
+      ctx.fill();
+      /* merutu samping */
+      ctx.fillStyle = flash ? "#ffffff" : "#8a1e5f";
+      ctx.fillRect(-58, -4, 12, 26);
+      ctx.fillRect(46, -4, 12, 26);
+      /* inti */
+      const pulse = 8 + Math.sin(w.t * 6) * 2;
+      ctx.fillStyle = "#ffd2f0";
+      ctx.beginPath();
+      ctx.arc(0, 4, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "herald") {
+      /* sayap tajam berbentuk X */
+      poly(ctx, [[0, -34], [14, -8], [46, 18], [20, 26], [0, 10], [-20, 26], [-46, 18], [-14, -8]]);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = flash ? "#ffffff" : "#5c2a0d";
+      poly(ctx, [[0, -24], [9, -4], [0, 12], [-9, -4]]);
+      ctx.fill();
+      const pulse = 6 + Math.sin(w.t * 8) * 2;
+      ctx.fillStyle = "#ffe9c9";
+      ctx.beginPath();
+      ctx.arc(0, -4, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === "hive") {
+      /* induk sarang: bulat besar dengan pod */
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = flash ? "#ffffff" : "#14401f";
+      for (let i = 0; i < 6; i++) {
+        const a = (U().TAU * i) / 6 + w.t * 0.4;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 30, Math.sin(a) * 30, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const pulse = 12 + Math.sin(w.t * 5) * 3;
+      ctx.fillStyle = "#c9ffd4";
+      ctx.beginPath();
+      ctx.arc(0, 0, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    void C;
+  };
+
+  ENT.drawBullets = function (ctx, w) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    /* peluru pemain: kapsul menyala */
+    for (const b of w.pbullets) {
+      const ang = Math.atan2(b.vy, b.vx);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ang + Math.PI / 2);
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      if (b.homing) {
+        /* rudal: bentuk belah ketupat */
+        ctx.moveTo(0, -8); ctx.lineTo(4, 0); ctx.lineTo(0, 8); ctx.lineTo(-4, 0);
+      } else {
+        ctx.ellipse(0, 0, b.r * 0.7, b.r * 2.2, 0, 0, Math.PI * 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.arc(0, b.homing ? 0 : -2, b.homing ? 1.6 : 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* peluru musuh: bola menyala dengan inti putih */
+    for (const b of w.ebullets) {
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  ENT.drawPickups = function (ctx, w) {
+    const C = NS.CONFIG;
+    for (const k of w.pickups) {
+      const info = C.PICKUP_TYPES[k.type];
+      const blink = k.life < 3 && Math.floor(k.life * 8) % 2 === 0;
+      if (blink) continue;
+      const pulse = 1 + Math.sin(k.t * 6) * 0.12;
+
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.scale(pulse, pulse);
+      ctx.shadowColor = info.color;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = info.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -12); ctx.lineTo(10, 0); ctx.lineTo(0, 12); ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#081018";
+      ctx.font = "bold 11px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(info.label, 0, 1);
+      ctx.restore();
+    }
+  };
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — waves.js
+   Generator gelombang tanpa akhir. Gelombang biasa dibangun
+   dari potongan-potongan formasi ("encounter") yang dipilih
+   acak sesuai skala difficulty. Setiap kelipatan 5 adalah
+   gelombang bos.
+   Output build(): { isBoss, bossKind, script:[{t,type,x}] }
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const WAVES = {
+    /* ---------- pintu masuk tipe musuh per gelombang ---------- */
+    UNLOCK: {
+      drone: 1,
+      dart: 1,
+      kamikaze: 2,
+      tank: 3,
+      weaver: 3,
+      splitter: 4,
+      shielder: 6
+    },
+
+    available(wave) {
+      const list = [];
+      for (const type in this.UNLOCK) {
+        if (wave >= this.UNLOCK[type]) list.push(type);
+      }
+      return list;
+    },
+
+    /* ---------- pembentuk encounter ----------
+       Tiap fungsi mengembalikan array spawn {t, type, x}.
+       t dihitung relatif dari awal encounter.              */
+    FORMATIONS: {
+      droneLine(t0, wave) {
+        const u = U();
+        const n = Math.min(4 + Math.floor(wave / 3), 8);
+        const x = u.rand(120, NS.CONFIG.W - 120);
+        const out = [];
+        for (let i = 0; i < n; i++) out.push({ t: t0 + i * 0.45, type: "drone", x: u.clamp(x + u.rand(-40, 40), 40, NS.CONFIG.W - 40) });
+        return out;
+      },
+      dartSwoop(t0, wave) {
+        const u = U();
+        const n = Math.min(3 + Math.floor(wave / 2), 7);
+        const fromLeft = u.chance(0.5);
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const x = fromLeft ? 80 + i * 60 : NS.CONFIG.W - 80 - i * 60;
+          out.push({ t: t0 + i * 0.22, type: "dart", x });
+        }
+        return out;
+      },
+      tankPair(t0, wave) {
+        const u = U();
+        const n = wave >= 9 ? 3 : 2;
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push({ t: t0 + i * 1.2, type: "tank", x: u.rand(140, NS.CONFIG.W - 140) });
+        }
+        return out;
+      },
+      kamikazePack(t0, wave) {
+        const u = U();
+        const n = Math.min(2 + Math.floor(wave / 4), 6);
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push({ t: t0 + i * 0.5, type: "kamikaze", x: u.rand(60, NS.CONFIG.W - 60) });
+        }
+        return out;
+      },
+      weaverDuo(t0, wave) {
+        const u = U();
+        const n = wave >= 8 ? 3 : 2;
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push({ t: t0 + i * 0.9, type: "weaver", x: u.rand(180, NS.CONFIG.W - 180) });
+        }
+        return out;
+      },
+      splitterDrop(t0, wave) {
+        const u = U();
+        const n = wave >= 10 ? 2 : 1;
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push({ t: t0 + i * 1.4, type: "splitter", x: u.rand(160, NS.CONFIG.W - 160) });
+        }
+        return out;
+      },
+      shieldGuard(t0, wave) {
+        const u = U();
+        const out = [{ t: t0, type: "shielder", x: u.rand(200, NS.CONFIG.W - 200) }];
+        if (wave >= 8) out.push({ t: t0 + 0.6, type: "drone", x: u.rand(100, NS.CONFIG.W - 100) });
+        if (wave >= 12) out.push({ t: t0 + 1.1, type: "shielder", x: u.rand(200, NS.CONFIG.W - 200) });
+        return out;
+      },
+      mixedRush(t0, wave) {
+        const u = U();
+        const avail = WAVES.available(wave);
+        const n = 4 + Math.min(4, Math.floor(wave / 3));
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          out.push({ t: t0 + i * 0.4, type: u.pick(avail), x: u.rand(60, NS.CONFIG.W - 60) });
+        }
+        return out;
+      }
+    },
+
+    FORMATION_BY_TYPE: {
+      drone: "droneLine",
+      dart: "dartSwoop",
+      tank: "tankPair",
+      kamikaze: "kamikazePack",
+      weaver: "weaverDuo",
+      splitter: "splitterDrop",
+      shielder: "shieldGuard"
+    },
+
+    /* ---------- build utama ---------- */
+    build(wave) {
+      const C = NS.CONFIG;
+      const u = U();
+
+      /* --- gelombang bos --- */
+      if (wave % C.BOSS_EVERY === 0) {
+        const idx = wave / C.BOSS_EVERY; // 1, 2, 3...
+        const kinds = ["dreadnought", "herald", "hive"];
+        return {
+          isBoss: true,
+          bossKind: kinds[(idx - 1) % 3],
+          script: []
+        };
+      }
+
+      /* --- gelombang biasa --- */
+      const avail = this.available(wave);
+      const groups = Math.min(3 + Math.floor(wave / 2), 8);
+      const script = [];
+      let t = 0.6;
+
+      for (let g = 0; g < groups; g++) {
+        /* pilih formasi: 60% berdasarkan tipe yang tersedia, sisanya rush acak */
+        let formation;
+        if (u.chance(0.6)) {
+          const type = u.pick(avail);
+          formation = this.FORMATION_BY_TYPE[type];
+        } else {
+          formation = "mixedRush";
+        }
+        const entries = this.FORMATIONS[formation](t, wave);
+        for (const e of entries) script.push(e);
+        /* jeda antar grup makin sempit di gelombang tinggi */
+        t += Math.max(2.2, 4.4 - wave * 0.08) + u.rand(0, 1.2);
+      }
+
+      /* bonus kejutan di gelombang menengah ke atas */
+      if (wave >= 6 && u.chance(0.5)) {
+        const entries = this.FORMATIONS.kamikazePack(t, wave);
+        for (const e of entries) script.push(e);
+      }
+
+      script.sort((a, b) => a.t - b.t);
+      return { isBoss: false, bossKind: null, script };
+    },
+
+    /* skala kesulitan untuk sebuah gelombang */
+    scales(wave) {
+      const C = NS.CONFIG;
+      return {
+        hpScale: 1 + (wave - 1) * C.DIFF.HP_SCALE,
+        spdScale: Math.min(C.DIFF.SPD_CAP, 1 + (wave - 1) * C.DIFF.SPD_SCALE)
+      };
+    }
+  };
+
+  NS.WAVES = WAVES;
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — shop.js
+   Hangar upgrade permanen (roguelite). Dibuka tiap selesai
+   mengalahkan bos. Upgrade tersimpan di SAVE dan berlaku
+   untuk semua misi berikutnya.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const SHOP = {
+    ITEMS: [
+      { id: "hp",     icon: "❤",  name: "Lambung Ekstra",  desc: "+25 HP maksimum",              base: 400, mult: 1.50, max: 8 },
+      { id: "shield", icon: "🛡", name: "Perisai Plasma",  desc: "+20 kapasitas perisai",        base: 500, mult: 1.50, max: 6 },
+      { id: "dmg",    icon: "⚡", name: "Inti Plasma",     desc: "+12% kerusakan tembakan",      base: 600, mult: 1.60, max: 8 },
+      { id: "rate",   icon: "🔥", name: "Pemicu Cepat",    desc: "+7% laju tembak",              base: 600, mult: 1.60, max: 8 },
+      { id: "speed",  icon: "🚀", name: "Pendorong Ion",   desc: "+8% kecepatan mesin",          base: 350, mult: 1.50, max: 6 },
+      { id: "power",  icon: "✦",  name: "Kekuatan Awal",   desc: "Mulai misi dengan power +1",   base: 900, mult: 1.80, max: 4 },
+      { id: "bombs",  icon: "💣", name: "Hulu Ledak",      desc: "+1 bom di awal misi",          base: 700, mult: 1.70, max: 4 },
+      { id: "magnet", icon: "🧲", name: "Traktor Magnet",  desc: "+30% radius ambil pickup",     base: 300, mult: 1.50, max: 6 },
+      { id: "luck",   icon: "🍀", name: "Keberuntungan",   desc: "+2% peluang drop pickup",      base: 450, mult: 1.55, max: 6 },
+      { id: "wallet", icon: "💰", name: "Investor",        desc: "+8% kredit yang didapat",      base: 500, mult: 1.60, max: 6 }
+    ],
+
+    REPAIR_COST: 250,
+
+    getCost(item, lvl) {
+      return Math.round(item.base * Math.pow(item.mult, lvl));
+    },
+
+    /* ---------- render kartu upgrade ---------- */
+    render() {
+      const meta = NS.SAVE.data;
+      const container = document.getElementById("shop-items");
+      const creditsEl = document.getElementById("shop-credits");
+      if (!container) return;
+
+      container.innerHTML = "";
+      creditsEl.textContent = U().formatNum(meta.credits);
+
+      /* kartu servis (perbaikan penuh) paling atas */
+      const player = NS.GAME.world ? NS.GAME.world.player : null;
+      const needRepair = player && player.hp < player.maxHp;
+      container.appendChild(this._card({
+        icon: "🔧",
+        name: "Servis Penuh",
+        desc: "Pulihkan HP sampai penuh",
+        pips: "",
+        cost: this.REPAIR_COST,
+        afford: needRepair && meta.credits >= this.REPAIR_COST,
+        maxed: !needRepair,
+        maxedLabel: needRepair ? "" : "PENUH",
+        onBuy: () => {
+          if (!needRepair) return this._deny();
+          if (meta.credits < this.REPAIR_COST) return this._deny();
+          meta.credits -= this.REPAIR_COST;
+          player.hp = player.maxHp;
+          NS.AUDIO.play("buy");
+          NS.SAVE.persist();
+          this.render();
+        }
+      }));
+
+      /* kartu upgrade permanen */
+      for (const item of this.ITEMS) {
+        const lvl = meta.upgrades[item.id] || 0;
+        const maxed = lvl >= item.max;
+        const cost = this.getCost(item, lvl);
+        const afford = !maxed && meta.credits >= cost;
+
+        container.appendChild(this._card({
+          icon: item.icon,
+          name: item.name,
+          desc: item.desc,
+          pips: "●".repeat(lvl) + "○".repeat(item.max - lvl),
+          cost,
+          afford,
+          maxed,
+          maxedLabel: "MAKS",
+          onBuy: () => {
+            if (maxed) return this._deny();
+            if (meta.credits < cost) return this._deny();
+            meta.credits -= cost;
+            meta.upgrades[item.id] = lvl + 1;
+            meta.stats.upgradesBought++;
+            NS.AUDIO.play("buy");
+            NS.SAVE.persist();
+            NS.GAME.unlock("shopper");
+            this.render();
+          }
+        }));
+      }
+    },
+
+    _card(opts) {
+      const card = document.createElement("div");
+      card.className = "shop-card" + (opts.maxed ? " maxed" : opts.afford ? "" : " poor");
+
+      const icon = document.createElement("div");
+      icon.className = "shop-icon";
+      icon.textContent = opts.icon;
+
+      const info = document.createElement("div");
+      info.className = "shop-info";
+      const name = document.createElement("div");
+      name.className = "shop-name";
+      name.textContent = opts.name;
+      const desc = document.createElement("div");
+      desc.className = "shop-desc";
+      desc.textContent = opts.desc;
+      info.appendChild(name);
+      info.appendChild(desc);
+      if (opts.pips) {
+        const pips = document.createElement("div");
+        pips.className = "shop-pips";
+        pips.textContent = opts.pips;
+        info.appendChild(pips);
+      }
+
+      const buy = document.createElement("button");
+      buy.className = "shop-buy";
+      buy.textContent = opts.maxed ? opts.maxedLabel : "◈ " + U().formatNum(opts.cost);
+      if (!opts.maxed) {
+        buy.addEventListener("click", (e) => {
+          e.stopPropagation();
+          opts.onBuy();
+        });
+      }
+
+      card.appendChild(icon);
+      card.appendChild(info);
+      card.appendChild(buy);
+
+      /* goyang saat ditolak */
+      card.addEventListener("click", () => {
+        if (!opts.afford && !opts.maxed) this._shake(card);
+      });
+
+      return card;
+    },
+
+    _deny() {
+      NS.AUDIO.play("deny");
+    },
+
+    _shake(el) {
+      NS.AUDIO.play("deny");
+      el.classList.remove("shake");
+      void el.offsetWidth; // paksa reflow agar animasi ulang
+      el.classList.add("shake");
+    }
+  };
+
+  NS.SHOP = SHOP;
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — ui.js
+   Semua elemen DOM: HUD, layar menu / bantuan / toko /
+   game over / jeda, banner gelombang, toast, dan achievement
+   popup. Semua teks berbahasa Indonesia.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const UI = {
+    el: {},
+    _bannerTimer: null,
+
+    SCREENS: ["screen-menu", "screen-help", "screen-shop", "screen-gameover", "overlay-pause"],
+
+    /* ---------- kaching semua referensi DOM ---------- */
+    cacheDom() {
+      const ids = [
+        "game-canvas", "hud", "hp-fill", "shield-fill", "bomb-count",
+        "score-val", "combo-val", "credits-val", "wave-val", "weapon-val",
+        "boss-bar-wrap", "boss-fill", "boss-name",
+        "wave-banner", "wave-banner-main", "wave-banner-sub",
+        "screen-menu", "screen-help", "screen-shop", "screen-gameover", "overlay-pause",
+        "btn-start", "btn-help", "btn-help-back",
+        "btn-shop-continue", "shop-items", "shop-credits", "shop-wave",
+        "go-score", "go-wave", "go-kills", "go-credits", "go-newrecord",
+        "btn-restart", "btn-menu",
+        "btn-resume", "btn-pause-restart", "btn-pause-menu",
+        "menu-highscore", "menu-bestwave", "menu-kills",
+        "toasts", "flash", "damage-vignette", "touch-bomb"
+      ];
+      for (const id of ids) this.el[id] = document.getElementById(id);
+    },
+
+    show(id) {
+      const el = this.el[id];
+      if (el) el.classList.remove("hidden");
+    },
+
+    hide(id) {
+      const el = this.el[id];
+      if (el) el.classList.add("hidden");
+    },
+
+    showScreen(id) {
+      for (const s of this.SCREENS) {
+        if (s === id) this.show(s);
+        else this.hide(s);
+      }
+    },
+
+    hideAllScreens() {
+      for (const s of this.SCREENS) this.hide(s);
+    },
+
+    /* ---------- statistik menu utama ---------- */
+    fillMenuStats() {
+      const m = NS.SAVE.data;
+      this.el["menu-highscore"].textContent = U().formatNum(m.highscore);
+      this.el["menu-bestwave"].textContent = m.bestWave;
+      this.el["menu-kills"].textContent = U().formatNum(m.stats.kills);
+      this.refreshToggles();
+    },
+
+    /* ---------- tombol setting (SFX / musik / autofire) ---------- */
+    refreshToggles() {
+      const s = NS.SAVE.data.settings;
+      document.querySelectorAll(".btn-toggle").forEach((btn) => {
+        const key = btn.getAttribute("data-key");
+        const on = !!s[key];
+        btn.textContent = btn.getAttribute("data-label") + ": " + (on ? "ON" : "OFF");
+        btn.classList.toggle("off", !on);
+      });
+    },
+
+    bindToggles() {
+      document.querySelectorAll(".btn-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-key");
+          const s = NS.SAVE.data.settings;
+          s[key] = !s[key];
+          NS.SAVE.persist();
+          NS.AUDIO.applySettings();
+          if (s[key] && key === "music") NS.AUDIO.startMusic();
+          NS.AUDIO.play("click");
+          this.refreshToggles();
+        });
+      });
+    },
+
+    /* ---------- HUD ---------- */
+    updateHUD(w) {
+      const p = w.player;
+      const e = this.el;
+
+      e["hp-fill"].style.width = (100 * p.hp / p.maxHp).toFixed(1) + "%";
+      e["hp-fill"].classList.toggle("low", p.hp / p.maxHp < 0.3);
+      e["shield-fill"].style.width = (100 * p.shield / p.maxShield).toFixed(1) + "%";
+      e["bomb-count"].textContent = p.bombs;
+
+      e["score-val"].textContent = U().formatNum(w.score);
+      e["credits-val"].textContent = "◈ " + U().formatNum(NS.SAVE.data.credits);
+      e["wave-val"].textContent = "GELOMBANG " + w.wave;
+      e["weapon-val"].textContent = "LV " + p.power + (w.scoreMultT > 0 ? " · SKOR x2" : "");
+
+      /* combo */
+      if (w.combo >= 2) {
+        const mult = Math.min(NS.CONFIG.COMBO_MAX_MULT, 1 + Math.floor(w.combo / 5) * 0.5);
+        e["combo-val"].textContent = "COMBO " + w.combo + " · x" + mult;
+        e["combo-val"].classList.remove("hidden");
+        /* urut waktu combo */
+        e["combo-val"].style.opacity = Math.max(0.45, Math.min(1, w.comboT / NS.CONFIG.COMBO_WINDOW + 0.4));
+      } else {
+        e["combo-val"].classList.add("hidden");
+      }
+
+      /* bar bos */
+      if (w.boss && !w.boss.dead) {
+        this.show("boss-bar-wrap");
+        e["boss-name"].textContent = "⚠ " + w.boss.name + " ⚠";
+        e["boss-fill"].style.width = Math.max(0, 100 * w.boss.hp / w.boss.maxHp).toFixed(1) + "%";
+      } else {
+        this.hide("boss-bar-wrap");
+      }
+    },
+
+    showHUD(on) {
+      if (on) this.show("hud");
+      else this.hide("hud");
+    },
+
+    /* ---------- banner gelombang ---------- */
+    showWaveBanner(main, sub, danger) {
+      const b = this.el["wave-banner"];
+      this.el["wave-banner-main"].textContent = main;
+      this.el["wave-banner-sub"].textContent = sub || "";
+      b.classList.toggle("danger", !!danger);
+      b.classList.remove("show");
+      void b.offsetWidth;
+      b.classList.add("show");
+      clearTimeout(this._bannerTimer);
+      this._bannerTimer = setTimeout(() => b.classList.remove("show"), 2100);
+    },
+
+    /* ---------- toast kecil ---------- */
+    toast(title, desc, kind) {
+      const box = this.el["toasts"];
+      if (!box) return;
+      const t = document.createElement("div");
+      t.className = "toast" + (kind ? " " + kind : "");
+      const h = document.createElement("div");
+      h.className = "toast-title";
+      h.textContent = title;
+      const d = document.createElement("div");
+      d.className = "toast-desc";
+      d.textContent = desc;
+      t.appendChild(h);
+      t.appendChild(d);
+      box.appendChild(t);
+      setTimeout(() => {
+        t.classList.add("out");
+        setTimeout(() => t.remove(), 450);
+      }, 3200);
+    },
+
+    achToast(id) {
+      const def = NS.CONFIG.ACHIEVEMENTS[id];
+      if (!def) return;
+      this.toast("🏆 ACHIEVEMENT: " + def.n, def.d, "ach");
+      NS.AUDIO.play("achieve");
+    },
+
+    /* ---------- layar game over ---------- */
+    fillGameOver(stats) {
+      const e = this.el;
+      e["go-score"].textContent = U().formatNum(stats.score);
+      e["go-wave"].textContent = stats.wave;
+      e["go-kills"].textContent = U().formatNum(stats.kills);
+      e["go-credits"].textContent = U().formatNum(stats.credits);
+      if (stats.newRecord) {
+        this.show("go-newrecord");
+      } else {
+        this.hide("go-newrecord");
+      }
+    },
+
+    /* ---------- layar toko ---------- */
+    fillShopHeader(wave) {
+      this.el["shop-wave"].textContent = "Sektor " + wave + " aman — pilih peningkatanmu, Pilot.";
+    },
+
+    /* ---------- efek layar ---------- */
+    setFlash(a) {
+      this.el["flash"].style.opacity = Math.max(0, Math.min(1, a));
+    },
+
+    setVignette(a) {
+      this.el["damage-vignette"].style.opacity = Math.max(0, Math.min(1, a));
+    },
+
+    showTouchControls(on) {
+      if (on) this.show("touch-bomb");
+      else this.hide("touch-bomb");
+    }
+  };
+
+  NS.UI = UI;
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — game.js
+   Orkestrator utama: state machine (menu / playing / shop /
+   game over / pause), game loop fixed-dt, aliran gelombang,
+   tabrakan, skor & combo, drop, efek layar (shake, flash,
+   vignette), dan latar bintang + nebula paralaks.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.NS = window.NS || {};
+  const U = () => window.NS.UTIL;
+
+  const GAME = {
+    canvas: null,
+    ctx: null,
+    state: "boot",        // menu | playing | shop | gameover
+    paused: false,
+    world: null,
+
+    /* efek layar */
+    trauma: 0,
+    flash: 0,
+    vignette: 0,
+    timeScale: 1,
+
+    /* latar */
+    bgTime: 0,
+    stars: [],
+    nebulaSprites: [],
+    nebulaPos: [],
+
+    lastT: 0,
+
+    FLAVOR: [
+      "Pemanasan selesai?",
+      "Mereka mulai serius...",
+      "Formasi musuh merapat",
+      "Sinyal musuh menguat",
+      "Jangan lengah, Pilot",
+      "Musuh elite terdeteksi",
+      "Badai mendekat",
+      "Bertahanlah!",
+      "Kau sudah jadi legenda"
+    ],
+
+    /* ============================================================
+       INIT
+       ============================================================ */
+    init() {
+      this.canvas = document.getElementById("game-canvas");
+      this.ctx = this.canvas.getContext("2d");
+      NS.SAVE.load();
+      NS.INPUT.attach(this.canvas);
+      NS.UI.cacheDom();
+      this.buildBackground();
+
+      if ("ontouchstart" in window) NS.UI.showTouchControls(true);
+
+      this.state = "menu";
+      this.lastT = performance.now();
+      requestAnimationFrame((t) => this.loop(t));
+    },
+
+    buildBackground() {
+      const C = NS.CONFIG;
+      const u = U();
+      this.stars = [];
+      for (let i = 0; i < 150; i++) {
+        this.stars.push({
+          x: u.rand(0, C.W),
+          y: u.rand(0, C.H),
+          z: u.randi(1, 3),
+          r: u.rand(0.6, 2.2),
+          tw: u.rand(0, u.TAU),
+          c: u.pick(C.COLORS.starColors)
+        });
+      }
+      this.nebulaSprites = [this._makeNebula(), this._makeNebula()];
+      this.nebulaPos = [
+        { x: 200, spd: 9,  s: 0, size: 520, off: 0 },
+        { x: 730, spd: 13, s: 1, size: 460, off: 300 },
+        { x: 470, spd: 6,  s: 0, size: 640, off: 620 }
+      ];
+    },
+
+    _makeNebula() {
+      const u = U();
+      const cv = document.createElement("canvas");
+      cv.width = 512;
+      cv.height = 512;
+      const g = cv.getContext("2d");
+      for (let i = 0; i < 7; i++) {
+        const col = u.pick(NS.CONFIG.COLORS.nebula);
+        const x = u.rand(70, 442);
+        const y = u.rand(70, 442);
+        const r = u.rand(120, 240);
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, col + "55");
+        grad.addColorStop(1, col + "00");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 512);
+      }
+      return cv;
+    },
+
+    /* ============================================================
+       LOOP UTAMA
+       ============================================================ */
+    loop(t) {
+      const dt = Math.min(0.05, (t - this.lastT) / 1000);
+      this.lastT = t;
+      this.update(dt);
+      this.render();
+      requestAnimationFrame((tt) => this.loop(tt));
+    },
+
+    update(dt) {
+      const playing = this.state === "playing";
+
+      if (playing && NS.INPUT.pausePressed()) this.togglePause();
+
+      if (playing && !this.paused) {
+        this.bgTime += dt;
+        this.updatePlay(dt * this.timeScale, dt);
+        if (this.state === "playing" && this.world) {
+          NS.UI.updateHUD(this.world);
+        }
+      } else if (this.state === "menu" || this.state === "shop" || this.state === "gameover") {
+        this.bgTime += dt * 0.5;
+      }
+
+      /* peluruhan efek layar */
+      this.trauma = Math.max(0, this.trauma - 1.7 * dt);
+      this.flash = Math.max(0, this.flash - 2.2 * dt);
+      this.vignette = Math.max(0, this.vignette - 1.3 * dt);
+      NS.UI.setFlash(this.flash);
+      NS.UI.setVignette(this.vignette);
+
+      /* buang event tekan yang tidak terpakai frame ini */
+      NS.INPUT.pressed = {};
+    },
+
+    /* ============================================================
+       RUN / GELOMBANG
+       ============================================================ */
+    startRun() {
+      const meta = NS.SAVE.data;
+      meta.stats.games++;
+      this.unlock("veteran");
+      NS.SAVE.persist();
+
+      NS.PARTICLES.reset();
+      this.timeScale = 1;
+      this.paused = false;
+
+      this.world = {
+        t: 0,
+        wave: 0,
+        hpScale: 1,
+        spdScale: 1,
+        state: "intro",
+        stateT: 0,
+        isBoss: false,
+        bossKind: null,
+        boss: null,
+        bossDefeated: false,
+        queue: [],
+        waveT: 0,
+        player: NS.ENT.makePlayer(meta),
+        enemies: [],
+        pbullets: [],
+        ebullets: [],
+        pickups: [],
+        score: 0,
+        combo: 0,
+        comboT: 0,
+        kills: 0,
+        creditsEarned: 0,
+        scoreMultT: 0,
+        magnetT: 0,
+        hitThisWave: false,
+        playerDeadT: -1
+      };
+
+      this.state = "playing";
+      NS.UI.hideAllScreens();
+      NS.UI.showHUD(true);
+      this.nextWave();
+    },
+
+    nextWave() {
+      const w = this.world;
+      const C = NS.CONFIG;
+      w.wave++;
+
+      const sc = NS.WAVES.scales(w.wave);
+      w.hpScale = sc.hpScale;
+      w.spdScale = sc.spdScale;
+
+      if (w.wave >= 10) this.unlock("wave10");
+      if (w.wave >= 20) this.unlock("wave20");
+
+      const plan = NS.WAVES.build(w.wave);
+      w.isBoss = plan.isBoss;
+      w.bossKind = plan.bossKind;
+      w.queue = plan.script.slice();
+      w.waveT = 0;
+      w.state = "intro";
+      w.stateT = 1.9;
+      w.bossDefeated = false;
+      w.hitThisWave = false;
+      w.combo = 0;
+
+      if (plan.isBoss) {
+        NS.UI.showWaveBanner("⚠ PERINGATAN ⚠", "BOS TERDETEKSI — " + C.BOSSES[plan.bossKind].name, true);
+      } else {
+        const flavor = this.FAVOR[Math.min(this.FLAVOR.length - 1, Math.floor(w.wave / 2))];
+        NS.UI.showWaveBanner("GELOMBANG " + w.wave, flavor, false);
+      }
+    },
+
+    updateWaveFlow(w, dtw) {
+      const C = NS.CONFIG;
+      if (w.state === "intro") {
+        w.stateT -= dtw;
+        if (w.stateT <= 0) {
+          w.state = "active";
+          if (w.isBoss) {
+            NS.ENT.spawnBoss(w, w.bossKind);
+            NS.AUDIO.play("boss");
+          }
+        }
+      } else if (w.state === "active") {
+        w.waveT += dtw;
+        while (w.queue.length && w.queue[0].t <= w.waveT) {
+          const s = w.queue.shift();
+          NS.ENT.spawnEnemy(w, s.type, s.x);
+        }
+        const cleared = w.queue.length === 0 && w.enemies.length === 0;
+        if (cleared) {
+          if (w.isBoss && w.bossDefeated) {
+            w.state = "bossclear";
+            w.stateT = 0.8;
+          } else if (!w.isBoss) {
+            w.state = "clearing";
+            w.stateT = 1.3;
+            const bonus = 500 * w.wave;
+            this.addScore(bonus);
+            const credits = 40 + w.wave * 12;
+            this.addCredits(credits);
+            NS.PARTICLES.addText(C.W / 2, C.H / 2 - 40,
+              "GELOMBANG DIBERSIHKAN!  +" + U().formatNum(bonus), "#8df7ff", 18);
+            NS.PARTICLES.addText(C.W / 2, C.H / 2 - 14,
+              "+" + U().formatNum(credits) + " kredit", "#ffe97a", 14);
+            NS.AUDIO.play("wave");
+          }
+        }
+      } else if (w.state === "clearing") {
+        w.stateT -= dtw;
+        if (w.stateT <= 0) this.nextWave();
+      } else if (w.state === "bossclear") {
+        w.stateT -= dtw;
+        if (w.stateT <= 0) this.openShop();
+      }
+    },
+
+    /* ============================================================
+       UPDATE GAMEPLAY PER-FRAME
+       ============================================================ */
+    updatePlay(dtw, realDt) {
+      const w = this.world;
+      const p = w.player;
+
+      w.t += dtw;
+      if (w.scoreMultT > 0) w.scoreMultT -= dtw;
+      if (w.magnetT > 0) w.magnetT -= dtw;
+      if (w.comboT > 0) {
+        w.comboT -= dtw;
+        if (w.comboT <= 0) w.combo = 0;
+      }
+
+      /* pemain */
+      if (p.alive) {
+        NS.ENT.updatePlayer(p, dtw, w);
+        if (NS.INPUT.bombPressed()) this.playerBomb();
+      } else {
+        w.playerDeadT += realDt;
+        if (w.playerDeadT > 1.6) {
+          this.gameOver();
+          return;
+        }
+      }
+
+      this.updateWaveFlow(w, dtw);
+
+      /* musuh */
+      for (let i = w.enemies.length - 1; i >= 0; i--) {
+        const e = w.enemies[i];
+        if (e.isBoss) NS.ENT.updateBoss(e, dtw, w);
+        else NS.ENT.updateEnemy(e, dtw, w);
+        if (e.dead) {
+          w.enemies.splice(i, 1);
+          if (e.isBoss) w.boss = null;
+          continue;
+        }
+        if (!e.isBoss && !e.dying && NS.ENT.enemyOffscreen(e)) {
+          w.enemies.splice(i, 1);
+        }
+      }
+
+      NS.ENT.updatePlayerBullets(w, dtw);
+      NS.ENT.updateEnemyBullets(w, dtw);
+      NS.ENT.updatePickups(w, dtw);
+      NS.PARTICLES.update(dtw);
+
+      this.collisions(w);
+    },
+
+    /* ============================================================
+       TABRAKAN
+       ============================================================ */
+    collisions(w) {
+      const u = U();
+      const p = w.player;
+
+      /* peluru pemain vs musuh */
+      for (let i = w.pbullets.length - 1; i >= 0; i--) {
+        const b = w.pbullets[i];
+        let hit = false;
+        for (const e of w.enemies) {
+          if (e.dead || e.dying) continue;
+          const rr = e.r + b.r;
+          if (u.dist2(b.x, b.y, e.x, e.y) < rr * rr) {
+            this.enemyHit(e, b.dmg, b.x, b.y, false);
+            NS.PARTICLES.sparks(b.x, b.y, b.color, 3, 170);
+            hit = true;
+            break;
+          }
+        }
+        if (hit) w.pbullets.splice(i, 1);
+      }
+
+      if (!p.alive) return;
+
+      /* peluru musuh vs pemain */
+      for (let i = w.ebullets.length - 1; i >= 0; i--) {
+        const b = w.ebullets[i];
+        const rr = p.r + b.r;
+        if (u.dist2(b.x, b.y, p.x, p.y) < rr * rr) {
+          w.ebullets.splice(i, 1);
+          if (p.iframes <= 0 && p.dashT <= 0) {
+            NS.ENT.playerHit(p, b.dmg, w);
+          }
+        }
+      }
+
+      /* tabrakan badan musuh */
+      for (const e of w.enemies) {
+        if (e.dead || e.dying) continue;
+        const rr = p.r + e.r * 0.9;
+        if (u.dist2(p.x, p.y, e.x, e.y) < rr * rr) {
+          const C = NS.CONFIG;
+          const dmg = e.isBoss ? 35 : (e.type === "kamikaze" ? 30 : C.PLAYER.CONTACT_DMG);
+          const applied = NS.ENT.playerHit(p, dmg, w);
+          if (applied) {
+            if (e.type === "kamikaze") {
+              e.hp = 0;
+              this.onEnemyDeath(e, false);
+            } else if (!e.isBoss) {
+              e.hp -= 40;
+              e.flash = 0.08;
+              if (e.hp <= 0) this.onEnemyDeath(e, false);
+            }
+          }
+        }
+      }
+    },
+
+    /* ============================================================
+       DAMAGE & KILL
+       ============================================================ */
+    enemyHit(e, dmg, bx, by, byBomb) {
+      if (e.dead || e.dying) return;
+      e.flash = 0.07;
+
+      if (e.shield > 0) {
+        e.shield -= dmg;
+        e.shieldHitT = 0;
+        if (e.shield <= 0) {
+          e.shield = 0;
+          NS.PARTICLES.ring(e.x, e.y, "#4ff2ff", e.r + 16);
+        }
+        NS.PARTICLES.sparks(bx, by, "#4ff2ff", 3, 160);
+        return;
+      }
+
+      e.hp -= dmg;
+      if (e.hp <= 0) {
+        if (e.isBoss) {
+          e.hp = 0;
+          e.dying = true;
+          e.dieT = 1.5;
+          this.addShake(0.8);
+        } else {
+          this.onEnemyDeath(e, byBomb);
+        }
+      }
+    },
+
+    onEnemyDeath(e, byBomb) {
+      if (e.dead) return;
+      e.dead = true;
+
+      const C = NS.CONFIG;
+      const u = U();
+      const meta = NS.SAVE.data;
+      const w = this.world;
+
+      /* combo */
+      w.combo++;
+      w.comboT = C.COMBO_WINDOW;
+      if (w.combo >= 10) this.unlock("combo10");
+      const mult = Math.min(C.COMBO_MAX_MULT, 1 + Math.floor(w.combo / 5) * 0.5);
+
+      const scoreGain = Math.round(e.def.score * mult * (w.scoreMultT > 0 ? 2 : 1));
+      this.addScore(scoreGain, e.x, e.y);
+
+      const credits = Math.max(1, Math.round(e.def.credits * (1 + 0.08 * meta.upgrades.wallet)));
+      this.addCredits(credits);
+
+      /* statistik & achievement kill */
+      w.kills++;
+      meta.stats.kills++;
+      if (byBomb) {
+        meta.stats.bombKills++;
+        if (meta.stats.bombKills >= 50) this.unlock("nuke");
+      }
+      if (meta.stats.kills >= 1) this.unlock("first");
+      if (meta.stats.kills >= 100) this.unlock("kills100");
+      if (meta.stats.kills >= 1000) this.unlock("kills1000");
+
+      /* efek */
+      NS.PARTICLES.explosion(e.x, e.y, e.def.color, Math.max(0.8, e.r / 12));
+      NS.AUDIO.play(e.r >= 18 ? "explodeBig" : "explode");
+
+      if (e.type === "splitter") NS.ENT.onSplitterDeath(e, w);
+
+      /* drop pickup */
+      const luck = C.PICKUP_CHANCE + meta.upgrades.luck * C.PICKUP_LUCK_PER_LVL;
+      if (u.chance(luck)) {
+        NS.ENT.spawnPickup(w, e.x, e.y, NS.ENT.randomPickupType());
+      }
+    },
+
+    bossReward(e, w) {
+      const C = NS.CONFIG;
+      const meta = NS.SAVE.data;
+      w.boss = null;
+      w.bossDefeated = true;
+
+      meta.stats.bossKills++;
+      this.unlock("boss1");
+      if (meta.stats.bossKills >= 5) this.unlock("boss5");
+
+      const credits = 400 + w.wave * 30;
+      this.addCredits(credits);
+      this.addScore(5000 * Math.max(1, Math.floor(w.wave / C.BOSS_EVERY)));
+
+      NS.ENT.spawnPickup(w, e.x - 30, e.y, "H");
+      NS.ENT.spawnPickup(w, e.x + 30, e.y, "P");
+
+      this.addShake(1.0);
+      NS.PARTICLES.addText(C.W / 2, 200, "BOS DIKALAHKAN!", "#ffd24f", 24);
+    },
+
+    /* ============================================================
+       SKOR & KREDIT
+       ============================================================ */
+    addScore(n, x, y) {
+      if (!this.world) return;
+      this.world.score += n;
+      if (x !== undefined) {
+        NS.PARTICLES.addText(x, y, "+" + U().formatNum(n), "#eaffff", 12);
+      }
+    },
+
+    addCredits(n) {
+      const meta = NS.SAVE.data;
+      meta.credits += n;
+      if (this.world) this.world.creditsEarned += n;
+      if (meta.credits >= 5000) this.unlock("rich");
+    },
+
+    addShake(x) {
+      this.trauma = Math.min(1.4, this.trauma + x);
+    },
+
+    playerBomb() {
+      if (this.state !== "playing" || !this.world) return;
+      NS.ENT.useBomb(this.world.player, this.world);
+    },
+
+    /* ============================================================
+       ACHIEVEMENT
+       ============================================================ */
+    unlock(id) {
+      const meta = NS.SAVE.data;
+      if (!meta || meta.ach[id]) return;
+      if (!NS.CONFIG.ACHIEVEMENTS[id]) return;
+      meta.ach[id] = true;
+      NS.SAVE.persist();
+      NS.UI.achToast(id);
+    },
+
+    /* ============================================================
+       TOKO / PAUSE / GAME OVER / MENU
+       ============================================================ */
+    openShop() {
+      this.state = "shop";
+      NS.UI.showHUD(false);
+      NS.UI.fillShopHeader(this.world.wave);
+      NS.SHOP.render();
+      NS.UI.showScreen("screen-shop");
+      NS.SAVE.persist();
+    },
+
+    leaveShop() {
+      if (this.state !== "shop") return;
+      this.state = "playing";
+      NS.UI.hideAllScreens();
+      NS.UI.showHUD(true);
+      this.nextWave();
+    },
+
+    togglePause() {
+      if (this.state !== "playing") return;
+      this.paused = !this.paused;
+      if (this.paused) {
+        NS.UI.showScreen("overlay-pause");
+        NS.UI.refreshToggles();
+      } else {
+        NS.UI.hideAllScreens();
+      }
+      NS.AUDIO.play("click");
+    },
+
+    gameOver() {
+      const w = this.world;
+      const meta = NS.SAVE.data;
+      const newRecord = w.score > meta.highscore;
+      meta.highscore = Math.max(meta.highscore, w.score);
+      meta.bestWave = Math.max(meta.bestWave, w.wave);
+      NS.SAVE.persist();
+
+      this.timeScale = 1;
+      this.state = "gameover";
+      NS.UI.showHUD(false);
+      NS.UI.fillGameOver({
+        score: w.score,
+        wave: w.wave,
+        kills: w.kills,
+        credits: w.creditsEarned,
+        newRecord
+      });
+      NS.UI.showScreen("screen-gameover");
+      NS.AUDIO.play("gameover");
+    },
+
+    toMenu() {
+      this.state = "menu";
+      this.paused = false;
+      this.world = null;
+      this.timeScale = 1;
+      NS.UI.showHUD(false);
+      NS.UI.fillMenuStats();
+      NS.UI.showScreen("screen-menu");
+    },
+
+    /* ============================================================
+       RENDER
+       ============================================================ */
+    render() {
+      const ctx = this.ctx;
+      const C = NS.CONFIG;
+      const u = U();
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const g = ctx.createLinearGradient(0, 0, 0, C.H);
+      g.addColorStop(0, "#050816");
+      g.addColorStop(1, "#02030a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, C.W, C.H);
+
+      /* screen shake */
+      const sh = this.trauma * this.trauma * 14;
+      ctx.save();
+      if (sh > 0.1) ctx.translate(u.rand(-sh, sh), u.rand(-sh, sh));
+
+      this.drawBackground(ctx);
+
+      if (this.world) {
+        const w = this.world;
+        NS.ENT.drawPickups(ctx, w);
+        for (const e of w.enemies) NS.ENT.drawEnemy(ctx, e, w);
+        NS.ENT.drawPlayer(ctx, w.player, w);
+        NS.ENT.drawBullets(ctx, w);
+        NS.PARTICLES.render(ctx);
+      }
+
+      ctx.restore();
+    },
+
+    drawBackground(ctx) {
+      const C = NS.CONFIG;
+
+      /* nebula paralaks lambat */
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      for (const n of this.nebulaPos) {
+        const y = ((this.bgTime * n.spd + n.off) % (C.H + n.size)) - n.size;
+        ctx.drawImage(this.nebulaSprites[n.s], n.x - n.size / 2, y, n.size, n.size);
+      }
+      ctx.restore();
+
+      /* bintang 3 lapis */
+      for (const s of this.stars) {
+        const speed = 8 + s.z * 16;
+        const y = (s.y + this.bgTime * speed) % C.H;
+        const tw = 0.55 + 0.45 * Math.sin(this.bgTime * 2 + s.tw);
+        ctx.globalAlpha = tw * (0.3 + s.z * 0.22);
+        ctx.fillStyle = s.c;
+        ctx.fillRect(s.x, y, s.r, s.r);
+      }
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  NS.GAME = GAME;
+})();
+
+</script>
+  <script>
+/* ============================================================
+   NEBULA STRIKE — main.js
+   Bootstrap: init sistem, sambungkan semua tombol UI,
+   unlock audio pada gesture pertama, auto-pause saat tab
+   disembunyikan.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  window.addEventListener("DOMContentLoaded", function () {
+    const G = window.NS.GAME;
+    const UI = window.NS.UI;
+    const A = window.NS.AUDIO;
+
+    G.init();
+    UI.bindToggles();
+
+    function click(id, fn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("click", function () {
+        A.unlock();
+        fn();
+      });
+    }
+
+    /* menu utama */
+    click("btn-start", function () {
+      A.play("click");
+      G.startRun();
+    });
+    click("btn-help", function () {
+      A.play("click");
+      UI.showScreen("screen-help");
+    });
+    click("btn-help-back", function () {
+      A.play("click");
+      UI.showScreen("screen-menu");
+    });
+
+    /* toko */
+    click("btn-shop-continue", function () {
+      A.play("click");
+      G.leaveShop();
+    });
+
+    /* game over */
+    click("btn-restart", function () {
+      A.play("click");
+      G.startRun();
+    });
+    click("btn-menu", function () {
+      A.play("click");
+      G.toMenu();
+    });
+
+    /* jeda */
+    click("btn-resume", function () {
+      G.togglePause();
+    });
+    click("btn-pause-restart", function () {
+      A.play("click");
+      G.paused = false;
+      UI.hideAllScreens();
+      G.startRun();
+    });
+    click("btn-pause-menu", function () {
+      A.play("click");
+      G.paused = false;
+      G.toMenu();
+    });
+
+    /* tombol bom layar sentuh */
+    click("touch-bomb", function () {
+      G.playerBomb();
+    });
+
+    /* unlock audio pada gesture pertama apa pun */
+    window.addEventListener("pointerdown", function () { A.unlock(); });
+    window.addEventListener("keydown", function () { A.unlock(); });
+
+    /* auto-pause saat pindah tab */
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && G.state === "playing" && !G.paused) {
+        G.togglePause();
+      }
+    });
+
+    /* tutup saran rotasi dengan ketukan */
+    const hint = document.getElementById("rotate-hint");
+    if (hint) {
+      hint.addEventListener("click", function () {
+        hint.classList.add("dismissed");
+      });
+    }
+
+    UI.fillMenuStats();
+    UI.showScreen("screen-menu");
+  });
+})();
+
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a2b07d273d5de78d',t:'MTc4NjcxNjA1OA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
